@@ -456,269 +456,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector:Conn_01x04_Pin"
-			(pin_names
-				(offset 1.016)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "J"
-				(at 0 5.08 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "Conn_01x04_Pin"
-				(at 0 -7.62 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "Generic connector, single row, 01x04, script generated"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_locked" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_keywords" "connector"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "ki_fp_filters" "Connector*:*_1x??_*"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "Conn_01x04_Pin_1_1"
-				(rectangle
-					(start 0.8636 2.667)
-					(end 0 2.413)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 0.127)
-					(end 0 -0.127)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 -2.413)
-					(end 0 -2.667)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(rectangle
-					(start 0.8636 -4.953)
-					(end 0 -5.207)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type outline)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 2.54) (xy 0.8636 2.54)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 0) (xy 0.8636 0)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -2.54) (xy 0.8636 -2.54)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -5.08) (xy 0.8636 -5.08)
-					)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin passive line
-					(at 5.08 2.54 180)
-					(length 3.81)
-					(name "Pin_1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 0 180)
-					(length 3.81)
-					(name "Pin_2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 -2.54 180)
-					(length 3.81)
-					(name "Pin_3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 5.08 -5.08 180)
-					(length 3.81)
-					(name "Pin_4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "Connector_Generic:Conn_01x01"
 			(pin_names
 				(offset 1.016)
@@ -838,6 +575,222 @@
 						)
 					)
 					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "Connector_Generic:Conn_01x04"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x04"
+				(at 0 -7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Conn_01x04_1_1"
+				(rectangle
+					(start -1.27 3.81)
+					(end 1.27 -6.35)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -4.953)
+					(end 0 -5.207)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2027,7 +1980,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "rgbtohdmi-analog:74LVC4066D"
+		(symbol "rgbtohdmi-analog:74LVC4066"
 			(pin_names
 				(offset 1.016)
 			)
@@ -2036,26 +1989,24 @@
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "U3"
-				(at -6.35 10.16 90)
+			(property "Reference" "U7"
+				(at -5.08 7.366 90)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify right)
 				)
 			)
-			(property "Value" "74LVC4066D"
-				(at -3.81 17.78 90)
+			(property "Value" "74LVC4066"
+				(at -7.62 7.366 90)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify right)
 				)
 			)
 			(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
@@ -2069,7 +2020,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+			(property "Datasheet" ""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2112,7 +2063,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_1_0"
+			(symbol "74LVC4066_1_0"
 				(polyline
 					(pts
 						(xy -2.54 2.54) (xy 2.54 0) (xy -2.54 -2.54) (xy -2.54 2.54)
@@ -2152,7 +2103,7 @@
 				(pin passive line
 					(at -7.62 0 0)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2170,7 +2121,7 @@
 				(pin passive line
 					(at 7.62 0 180)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2188,7 +2139,7 @@
 				(pin input line
 					(at 0 7.62 270)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2204,7 +2155,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_2_0"
+			(symbol "74LVC4066_2_0"
 				(polyline
 					(pts
 						(xy -2.54 2.54) (xy 2.54 0) (xy -2.54 -2.54) (xy -2.54 2.54)
@@ -2244,7 +2195,7 @@
 				(pin passive line
 					(at 7.62 0 180)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2262,7 +2213,7 @@
 				(pin passive line
 					(at -7.62 0 0)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2280,7 +2231,7 @@
 				(pin input line
 					(at 0 7.62 270)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2296,7 +2247,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_3_0"
+			(symbol "74LVC4066_3_0"
 				(polyline
 					(pts
 						(xy -2.54 2.54) (xy 2.54 0) (xy -2.54 -2.54) (xy -2.54 2.54)
@@ -2336,7 +2287,7 @@
 				(pin input line
 					(at 0 7.62 270)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2354,7 +2305,7 @@
 				(pin passive line
 					(at -7.62 0 0)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2372,7 +2323,7 @@
 				(pin passive line
 					(at 7.62 0 180)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2388,7 +2339,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_4_0"
+			(symbol "74LVC4066_4_0"
 				(polyline
 					(pts
 						(xy -2.54 2.54) (xy 2.54 0) (xy -2.54 -2.54) (xy -2.54 2.54)
@@ -2428,7 +2379,7 @@
 				(pin passive line
 					(at 7.62 0 180)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2446,7 +2397,7 @@
 				(pin passive line
 					(at -7.62 0 0)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2464,7 +2415,7 @@
 				(pin input line
 					(at 0 7.62 270)
 					(length 5.08)
-					(name "~"
+					(name ""
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2480,7 +2431,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_5_0"
+			(symbol "74LVC4066_5_0"
 				(pin power_in line
 					(at 0 -12.7 90)
 					(length 5.08)
@@ -2518,7 +2469,7 @@
 					)
 				)
 			)
-			(symbol "74LVC4066D_5_1"
+			(symbol "74LVC4066_5_1"
 				(rectangle
 					(start -5.08 7.62)
 					(end 5.08 -7.62)
@@ -3857,7 +3808,7 @@
 		(uuid "f9be22c3-5f96-4e23-9909-2b7a53b287a6")
 	)
 	(no_connect
-		(at 58.42 157.48)
+		(at 62.23 157.48)
 		(uuid "3122bf45-991a-4f42-9181-6f1f10cb3b89")
 	)
 	(no_connect
@@ -3880,7 +3831,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 144.78) (xy 149.86 144.78)
+			(xy 87.63 144.78) (xy 149.86 144.78)
 		)
 		(stroke
 			(width 0)
@@ -4160,7 +4111,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 142.24) (xy 165.1 142.24)
+			(xy 87.63 142.24) (xy 165.1 142.24)
 		)
 		(stroke
 			(width 0)
@@ -4220,7 +4171,7 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 149.86) (xy 50.8 149.86)
+			(xy 29.21 149.86) (xy 50.8 149.86)
 		)
 		(stroke
 			(width 0)
@@ -4250,7 +4201,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 149.86) (xy 157.48 149.86)
+			(xy 87.63 149.86) (xy 157.48 149.86)
 		)
 		(stroke
 			(width 0)
@@ -4420,7 +4371,7 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 144.78) (xy 38.1 144.78)
+			(xy 29.21 144.78) (xy 38.1 144.78)
 		)
 		(stroke
 			(width 0)
@@ -4430,7 +4381,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 152.4) (xy 165.1 152.4)
+			(xy 87.63 152.4) (xy 165.1 152.4)
 		)
 		(stroke
 			(width 0)
@@ -4490,7 +4441,7 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 152.4) (xy 58.42 152.4)
+			(xy 29.21 152.4) (xy 62.23 152.4)
 		)
 		(stroke
 			(width 0)
@@ -4600,7 +4551,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 147.32) (xy 153.67 147.32)
+			(xy 87.63 147.32) (xy 153.67 147.32)
 		)
 		(stroke
 			(width 0)
@@ -4610,7 +4561,7 @@
 	)
 	(wire
 		(pts
-			(xy 35.56 165.1) (xy 71.12 165.1)
+			(xy 35.56 165.1) (xy 74.93 165.1)
 		)
 		(stroke
 			(width 0)
@@ -4880,7 +4831,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 139.7) (xy 161.29 139.7)
+			(xy 87.63 139.7) (xy 161.29 139.7)
 		)
 		(stroke
 			(width 0)
@@ -4950,7 +4901,7 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 147.32) (xy 58.42 147.32)
+			(xy 29.21 147.32) (xy 62.23 147.32)
 		)
 		(stroke
 			(width 0)
@@ -5060,7 +5011,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 157.48) (xy 210.82 157.48)
+			(xy 87.63 157.48) (xy 210.82 157.48)
 		)
 		(stroke
 			(width 0)
@@ -5110,7 +5061,7 @@
 	)
 	(wire
 		(pts
-			(xy 50.8 149.86) (xy 58.42 149.86)
+			(xy 50.8 149.86) (xy 62.23 149.86)
 		)
 		(stroke
 			(width 0)
@@ -5350,7 +5301,7 @@
 	)
 	(wire
 		(pts
-			(xy 83.82 154.94) (xy 205.74 154.94)
+			(xy 87.63 154.94) (xy 205.74 154.94)
 		)
 		(stroke
 			(width 0)
@@ -6259,7 +6210,7 @@
 		(uuid "d5137293-b9bb-494e-af37-d0ef5ee62f69")
 	)
 	(label "GND"
-		(at 58.42 142.24 180)
+		(at 62.23 142.24 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6289,7 +6240,7 @@
 		(uuid "e034a28d-332f-4fda-8ae7-a3220e927cac")
 	)
 	(label "VANALOG"
-		(at 83.82 160.02 0)
+		(at 87.63 160.02 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6369,7 +6320,7 @@
 		(uuid "fc09396d-671c-4fc4-a01b-b594cf1f0817")
 	)
 	(label "VANALOG"
-		(at 71.12 134.62 180)
+		(at 74.93 134.62 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6379,9 +6330,8 @@
 		(uuid "fe7ae830-5c98-4919-8b45-64289b4c0bad")
 	)
 	(symbol
-		(lib_id "Connector:Conn_01x04_Pin")
-		(at 22.86 149.86 0)
-		(mirror x)
+		(lib_id "Connector_Generic:Conn_01x04")
+		(at 24.13 149.86 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6391,7 +6341,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005dcfa861")
 		(property "Reference" "P2"
-			(at 24.892 140.716 0)
+			(at 24.13 140.716 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6401,7 +6351,7 @@
 			)
 		)
 		(property "Value" "Samtec TLW-104-06-T-S"
-			(at 22.86 140.97 0)
+			(at 24.13 140.97 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6412,7 +6362,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
-			(at 22.86 149.86 0)
+			(at 24.13 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6423,7 +6373,7 @@
 			)
 		)
 		(property "Datasheet" "~"
-			(at 22.86 149.86 0)
+			(at 24.13 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6433,8 +6383,8 @@
 				)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x04, script generated"
-			(at 22.86 149.86 0)
+		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 24.13 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7020,7 +6970,7 @@
 	)
 	(symbol
 		(lib_id "rgbtohdmi-analog:MAX5259EEE+")
-		(at 71.12 149.86 0)
+		(at 74.93 149.86 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -7030,7 +6980,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005debf7a0")
 		(property "Reference" "U8"
-			(at 80.01 132.08 0)
+			(at 83.82 132.08 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7040,7 +6990,7 @@
 			)
 		)
 		(property "Value" "MAX5259EEE+"
-			(at 81.28 134.62 0)
+			(at 85.09 134.62 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7050,7 +7000,7 @@
 			)
 		)
 		(property "Footprint" "Package_SO:QSOP-16_3.9x4.9mm_P0.635mm"
-			(at 71.12 148.59 0)
+			(at 74.93 148.59 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7061,7 +7011,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 71.12 148.59 0)
+			(at 74.93 148.59 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7072,7 +7022,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 71.12 149.86 0)
+			(at 74.93 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7620,7 +7570,7 @@
 		)
 	)
 	(symbol
-		(lib_id "rgbtohdmi-analog:74LVC4066D")
+		(lib_id "rgbtohdmi-analog:74LVC4066")
 		(at 231.14 148.59 0)
 		(unit 5)
 		(body_style 1)
@@ -7631,7 +7581,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e118fbf")
 		(property "Reference" "U7"
-			(at 243.078 141.986 0)
+			(at 242.824 141.986 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7640,8 +7590,8 @@
 				)
 			)
 		)
-		(property "Value" "74LVC4066"
-			(at 243.078 144.2974 0)
+		(property "Value" "74LVC4066D"
+			(at 242.824 144.526 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7661,7 +7611,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+		(property "Datasheet" ""
 			(at 231.14 148.59 0)
 			(hide yes)
 			(show_name no)
@@ -7735,7 +7685,7 @@
 		)
 	)
 	(symbol
-		(lib_id "rgbtohdmi-analog:74LVC4066D")
+		(lib_id "rgbtohdmi-analog:74LVC4066")
 		(at 60.96 90.17 90)
 		(unit 1)
 		(body_style 1)
@@ -7746,7 +7696,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e1234e2")
 		(property "Reference" "U7"
-			(at 53.594 95.25 90)
+			(at 52.578 96.012 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7755,8 +7705,8 @@
 				)
 			)
 		)
-		(property "Value" "74LVC4066"
-			(at 53.594 97.79 90)
+		(property "Value" "74LVC4066D"
+			(at 52.5781 98.552 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7776,7 +7726,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+		(property "Datasheet" ""
 			(at 60.96 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -7850,7 +7800,7 @@
 		)
 	)
 	(symbol
-		(lib_id "rgbtohdmi-analog:74LVC4066D")
+		(lib_id "rgbtohdmi-analog:74LVC4066")
 		(at 116.84 90.17 270)
 		(unit 2)
 		(body_style 1)
@@ -7861,7 +7811,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e127744")
 		(property "Reference" "U7"
-			(at 124.46 95.25 90)
+			(at 125.222 96.012 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7870,8 +7820,8 @@
 				)
 			)
 		)
-		(property "Value" "74LVC4066"
-			(at 124.46 97.79 90)
+		(property "Value" "74LVC4066D"
+			(at 125.222 98.552 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7891,7 +7841,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+		(property "Datasheet" ""
 			(at 116.84 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -7965,7 +7915,7 @@
 		)
 	)
 	(symbol
-		(lib_id "rgbtohdmi-analog:74LVC4066D")
+		(lib_id "rgbtohdmi-analog:74LVC4066")
 		(at 80.01 90.17 270)
 		(unit 3)
 		(body_style 1)
@@ -7976,7 +7926,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e129bf6")
 		(property "Reference" "U7"
-			(at 72.644 95.25 90)
+			(at 71.628 96.012 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7985,8 +7935,8 @@
 				)
 			)
 		)
-		(property "Value" "74LVC4066"
-			(at 72.644 97.79 90)
+		(property "Value" "74LVC4066D"
+			(at 71.628 98.552 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8006,7 +7956,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+		(property "Datasheet" ""
 			(at 80.01 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -8080,7 +8030,7 @@
 		)
 	)
 	(symbol
-		(lib_id "rgbtohdmi-analog:74LVC4066D")
+		(lib_id "rgbtohdmi-analog:74LVC4066")
 		(at 99.06 90.17 270)
 		(unit 4)
 		(body_style 1)
@@ -8091,7 +8041,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e12e54e")
 		(property "Reference" "U7"
-			(at 91.44 95.25 90)
+			(at 90.678 96.012 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8100,8 +8050,8 @@
 				)
 			)
 		)
-		(property "Value" "74LVC4066"
-			(at 91.44 97.79 90)
+		(property "Value" "74LVC4066D"
+			(at 90.678 98.552 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8121,7 +8071,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/ds/symlink/cd74LVC4066Db.pdf"
+		(property "Datasheet" ""
 			(at 99.06 90.17 0)
 			(hide yes)
 			(show_name no)
@@ -9215,7 +9165,7 @@
 		(dnp no)
 		(uuid "00000000-0000-0000-0000-00005e6f59ae")
 		(property "Reference" "U6"
-			(at 250.19 155.4226 0)
+			(at 251.46 155.4226 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9225,7 +9175,7 @@
 			)
 		)
 		(property "Value" "TS5A3159ADBVR"
-			(at 250.19 157.734 0)
+			(at 251.46 157.734 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

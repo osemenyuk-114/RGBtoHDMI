@@ -175,7 +175,7 @@ Interactive HTML assembly guides allow you to easily highlight component placeme
     <tr><td>D1</td><td>MBR130LSFT1G</td><td align="center">1</td><td>SOD-123</td></tr>
     <tr><td>U1, U2, U3, U4, U5</td><td>TLV3512DGKR</td><td align="center">5</td><td>VSSOP-8 (DGK), 0.65 mm pitch</td></tr>
     <tr><td>U6</td><td>TS5A3159ADBVR</td><td align="center">1</td><td>SOT-23-6</td></tr>
-    <tr><td>U7</td><td>74LVC4066</td><td align="center">1</td><td>SOIC-14, 3.9 x 8.7 mm, 1.27 mm pitch</td></tr>
+    <tr><td>U7</td><td>74LVC4066D</td><td align="center">1</td><td>SOIC-14, 3.9 x 8.7 mm, 1.27 mm pitch</td></tr>
     <tr><td>U8</td><td>MAX5259EEE+</td><td align="center">1</td><td>QSOP-16, 3.9 x 4.9 mm, 0.635 mm pitch</td></tr>
     <tr><td>U9</td><td>MCP1754S-3302xCB</td><td align="center">1</td><td>SOT-23</td></tr>
     <tr><th colspan="4" align="left">Resistors</th></tr>
