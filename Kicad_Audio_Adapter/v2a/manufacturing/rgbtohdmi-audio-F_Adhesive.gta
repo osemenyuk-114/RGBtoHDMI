@@ -1,0 +1,27 @@
+G04 #@! TF.GenerationSoftware,KiCad,Pcbnew,10.0.8*
+G04 #@! TF.CreationDate,2026-12-08T21:26:12+01:00*
+G04 #@! TF.ProjectId,rgbtohdmi-audio,72676274-6f68-4646-9d69-2d617564696f,rev?*
+G04 #@! TF.SameCoordinates,Original*
+G04 #@! TF.FileFunction,Glue,Top*
+G04 #@! TF.FilePolarity,Positive*
+%FSLAX46Y46*%
+G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
+G04 Created by KiCad (PCBNEW 10.0.8) date 2026-12-08 21:26:12*
+%MOMM*%
+%LPD*%
+G01*
+G04 APERTURE LIST*
+%ADD10C,0.300000*%
+G04 APERTURE END LIST*
+D10*
+X123457150Y-83587950D02*
+G75*
+G02*
+X123157150Y-83587950I-150000J0D01*
+G01*
+X123157150Y-83587950D02*
+G75*
+G02*
+X123457150Y-83587950I150000J0D01*
+G01*
+M02*
