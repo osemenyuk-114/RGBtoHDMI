@@ -1954,10 +1954,11 @@ static void init_hardware() {
       init_gpclk0(5 | 0x200, 97<<12 | 2688);
    }
 
-   // Initialize BH2226FV DAC for Issue 4 analog board
+   // The BH2226FV requires initialization. The M62364 uses the same serial
+   // format but ignores these BH2226FV-specific commands.
    if (newanalog == 1) {
       log_info("Initializing DAC for Issue 4 analog board");
-      int packet = 0x09 << 8; // wake up DAC
+      int packet = 0x09 << 8; // wake up BH2226FV
       RPI_SetGpioValue(STROBE_PIN, 0);
       for (int i = 0; i < 12; i++) {
          RPI_SetGpioValue(SP_CLKEN_PIN, 0);

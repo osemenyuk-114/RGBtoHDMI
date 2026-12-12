@@ -6,7 +6,7 @@ fp-info-cache
 .history/
 *.bak
 *PCB*.png
-docs/
+*/*/docs/
 
 src/scripts/CMakeCache.txt
 src/scripts/CMakeFiles/

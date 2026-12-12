@@ -1,5 +1,4 @@
 {
-    "cmake.useCMakePresets": "always",
     "cmake.configureOnOpen": false,
-    "cmake.sourceDirectory": "${workspaceFolder}"
+    "cmake.sourceDirectory": "${workspaceFolder}/src"
 }

@@ -25,7 +25,7 @@
 #   ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 #   POSSIBILITY OF SUCH DAMAGE.
 
-# A CMake toolchain file so we can cross-compile for the Rapsberry-Pi bare-metal
+# A CMake toolchain file so we can cross-compile for the Raspberry-Pi bare-metal
 
 # usage
 # cmake -DCMAKE_TOOLCHAIN_FILE=../toolchain-arm-none-eabi.cmake ../
@@ -42,7 +42,7 @@ set( TC_PATH "" )
 # The toolchain prefix for all toolchain executables
 set( CROSS_COMPILE arm-none-eabi- )
 
-#specify the cross compiler
+# Specify the cross compiler
 set(CMAKE_C_COMPILER "${TC_PATH}${CROSS_COMPILE}gcc")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
@@ -54,26 +54,26 @@ set( CMAKE_OBJCOPY      ${TC_PATH}${CROSS_COMPILE}objcopy
 
 # Set the CMAKE C flags (which should also be used by the assembler!
 
-#use hardware floating point
+# Use hardware floating point
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfloat-abi=hard" )
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mno-unaligned-access" )
 
-#pi1 flags
+# Pi1 flags
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv6zk" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mtune=arm1176jzf-s" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfpu=vfp" )
 
-#pi2 flags
+# Pi2 flags
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv7-a" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mtune=cortex-a7" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfpu=neon-vfpv4" )
 
-#pi3 flags
+# Pi3 flags
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8-a" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mtune=cortex-a53" )
 #set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfpu=crypto-neon-fp-armv8" )
 
-#current flags for all
+# Current flags for all
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv6zk" )
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mtune=arm1176jzf-s" )
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfpu=vfp" )
