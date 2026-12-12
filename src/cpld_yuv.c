@@ -484,38 +484,38 @@ enum {
 };
 
 static param_t params[] = {
-   {  CPLD_SETUP_MODE,  "Setup Mode", "setup_mode", 0, NUM_CPLD_SETUP-1, 1 },
-   { ALL_OFFSETS,      "Sampling Phase",          "offset", 0,  15, 1 },
+   {  CPLD_SETUP_MODE,  "Setup Mode", "setup_mode", 0, NUM_CPLD_SETUP-1, 1, 0 },
+   { ALL_OFFSETS,      "Sampling Phase",          "offset", 0,  15, 1, 0 },
 //block of hidden RGB options for file compatibility
-   {    A_OFFSET,    "A Phase",    "a_offset", 0,   15, 1 },
-   {    B_OFFSET,    "B Phase",    "b_offset", 0,   15, 1 },
-   {    C_OFFSET,    "C Phase",    "c_offset", 0,   15, 1 },
-   {    D_OFFSET,    "D Phase",    "d_offset", 0,   15, 1 },
-   {    E_OFFSET,    "E Phase",    "e_offset", 0,   15, 1 },
-   {    F_OFFSET,    "F Phase",    "f_offset", 0,   15, 1 },
-   {        HALF,        "Half Pixel Shift",        "half", 0,   1, 1 },
-   {     DIVIDER,    "Clock Multiplier",    "multiplier", 0,   7, 1 },
-   {       RANGE,    "Calibration Range",   "range", 0, NUM_RANGE-1, 1 },
+   {    A_OFFSET,    "A Phase",    "a_offset", 0,   15, 1, 0 },
+   {    B_OFFSET,    "B Phase",    "b_offset", 0,   15, 1, 0 },
+   {    C_OFFSET,    "C Phase",    "c_offset", 0,   15, 1, 0 },
+   {    D_OFFSET,    "D Phase",    "d_offset", 0,   15, 1, 0 },
+   {    E_OFFSET,    "E Phase",    "e_offset", 0,   15, 1, 0 },
+   {    F_OFFSET,    "F Phase",    "f_offset", 0,   15, 1, 0 },
+   {        HALF,        "Half Pixel Shift",        "half", 0,   1, 1, 0 },
+   {     DIVIDER,    "Clock Multiplier",    "multiplier", 0,   7, 1, 0 },
+   {       RANGE,    "Calibration Range",   "range", 0, NUM_RANGE-1, 1, 0 },
 //end of hidden block
-   {       DELAY,  "Pixel H Offset",            "delay", 0,  15, 1 },
-   {    FILTER_L,  "Filter Y",      "l_filter", 0,   1, 1 },
-   {       SUB_C,  "Subsample UV",     "sub_c", 0,   1, 1 },
-   {       ALT_R,  "PAL switch",       "alt_r", 0,   1, 1 },
-   {        EDGE,  "Sync Edge",         "edge", 0,   1, 1 },
-   {   CLAMPTYPE,  "Clamp Type",   "clamptype", 0,     NUM_CLAMPTYPE-1, 1 },
-   {         MUX,  "Sync on Y/V",     "input_mux", 0,   1, 1 },
-   {        RATE,  "Sample Mode", "sample_mode", 1,   2, 1 },
-   {   TERMINATE,  "75R Termination", "termination", 0,   NUM_YUV_TERM-1, 1 },
-   {    COUPLING,  "Y Coupling", "coupling", 0,   NUM_YUV_COUPLING-1, 1 },
-   {       DAC_A,  "DAC-A: Y Hi",      "dac_a", 0, 256, 1 },
-   {       DAC_B,  "DAC-B: Y Lo",      "dac_b", 0, 256, 1 },
-   {       DAC_C,  "DAC-C: UV Hi",     "dac_c", 0, 256, 1 },
-   {       DAC_D,  "DAC-D: UV Lo",     "dac_d", 0, 256, 1 },
-   {       DAC_E,  "DAC-E: Sync",      "dac_e", 0, 256, 1 },
-   {       DAC_F,  "DAC-F: Y/V Sync",   "dac_f", 0, 256, 1 },
-   {       DAC_G,  "DAC-G: Y Clamp",   "dac_g", 0, 256, 1 },
-   {       DAC_H,  "DAC-H: Unused",     "dac_h", 0, 256, 1 },
-   {          -1,  NULL,                  NULL, 0,   0, 0 }
+   {       DELAY,  "Pixel H Offset",            "delay", 0,  15, 1, 0 },
+   {    FILTER_L,  "Filter Y",      "l_filter", 0,   1, 1, 0 },
+   {       SUB_C,  "Subsample UV",     "sub_c", 0,   1, 1, 0 },
+   {       ALT_R,  "PAL switch",       "alt_r", 0,   1, 1, 0 },
+   {        EDGE,  "Sync Edge",         "edge", 0,   1, 1, 0 },
+   {   CLAMPTYPE,  "Clamp Type",   "clamptype", 0,     NUM_CLAMPTYPE-1, 1, 0 },
+   {         MUX,  "Sync on Y/V",     "input_mux", 0,   1, 1, 0 },
+   {        RATE,  "Sample Mode", "sample_mode", 1,   2, 1, 0 },
+   {   TERMINATE,  "75R Termination", "termination", 0,   NUM_YUV_TERM-1, 1, 0 },
+   {    COUPLING,  "Y Coupling", "coupling", 0,   NUM_YUV_COUPLING-1, 1, 0 },
+   {       DAC_A,  "DAC-A: Y Hi",      "dac_a", 0, 256, 1, 0 },
+   {       DAC_B,  "DAC-B: Y Lo",      "dac_b", 0, 256, 1, 0 },
+   {       DAC_C,  "DAC-C: UV Hi",     "dac_c", 0, 256, 1, 0 },
+   {       DAC_D,  "DAC-D: UV Lo",     "dac_d", 0, 256, 1, 0 },
+   {       DAC_E,  "DAC-E: Sync",      "dac_e", 0, 256, 1, 0 },
+   {       DAC_F,  "DAC-F: Y/V Sync",   "dac_f", 0, 256, 1, 0 },
+   {       DAC_G,  "DAC-G: Y Clamp",   "dac_g", 0, 256, 1, 0 },
+   {       DAC_H,  "DAC-H: Unused",     "dac_h", 0, 256, 1, 0 },
+   {          -1,  NULL,                  NULL, 0,   0, 0, 0 }
 };
 
 // =============================================================
@@ -757,10 +757,17 @@ static void write_config(config_t *config, int dac_update) {
            dac_h = dac_c;
        }
 
-       sendDAC(0, dac_a);
-       sendDAC(1, dac_b);
-       sendDAC(2, dac_c);
-       sendDAC(3, dac_d);
+       if (mono_board_detected() && get_parameter(F_MONO_PALETTE) != MONO_PALETTE_GREEN) {
+           sendDAC(0, dac_c);
+           sendDAC(1, dac_d);
+           sendDAC(2, dac_a);
+           sendDAC(3, dac_b);
+       } else {
+           sendDAC(0, dac_a);
+           sendDAC(1, dac_b);
+           sendDAC(2, dac_c);
+           sendDAC(3, dac_d);
+       }
        sendDAC(5, dac_e);   // DACs E and F positions swapped in menu compared to hardware
        sendDAC(4, dac_f);
        sendDAC(6, dac_g);
@@ -1438,7 +1445,38 @@ cpld_t cpld_yuv_analog = {
    .nameBBCprefix = "BBC",
    .nameRGBprefix = "RGB",
    .nameYUVprefix = "YUV",
-   .default_profile = "Apple_/Apple_II_",
+   .default_profile = "Apple/Apple_II",
+   .init = cpld_init_analog,
+   .get_version = cpld_get_version,
+   .calibrate = cpld_calibrate,
+   .set_mode = cpld_set_mode,
+   .set_vsync_psync = cpld_set_vsync_psync,
+   .analyse = cpld_analyse,
+   .old_firmware_support = cpld_old_firmware_support,
+   .frontend_info = cpld_frontend_info_analog,
+   .set_frontend = cpld_set_frontend_analog,
+   .get_divider = cpld_get_divider,
+   .get_delay = cpld_get_delay,
+   .get_sync_edge = cpld_get_sync_edge,
+   .update_capture_info = cpld_update_capture_info,
+   .get_params = cpld_get_params,
+   .get_value = cpld_get_value,
+   .get_value_string = cpld_get_value_string,
+   .set_value = cpld_set_value,
+   .show_cal_summary = cpld_show_cal_summary,
+   .show_cal_details = cpld_show_cal_details
+};
+
+cpld_t cpld_yuv_analog_mono = {
+   .name = "6-12_BIT_YUV_Analog",
+   .nameBBC = "3-12_BIT_BBC_Analog",
+   .nameRGB = "6-12_BIT_RGB_Analog",
+   .nameYUV = "6-12_BIT_YUV_Analog",
+   .nameprefix = "YUV",
+   .nameBBCprefix = "BBC",
+   .nameRGBprefix = "RGB",
+   .nameYUVprefix = "YUV",
+   .default_profile = "Commodore/Commodore_64_Lumacode",
    .init = cpld_init_analog,
    .get_version = cpld_get_version,
    .calibrate = cpld_calibrate,

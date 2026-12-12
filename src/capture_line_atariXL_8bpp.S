@@ -15,6 +15,10 @@
 .global capture_line_atarilc2600_sixbits_8bpp
 .global capture_line_atarilc2600_sixbits_double_8bpp
 
+
+.global capture_line_nes_sixbits_16bpp
+.global capture_line_nes_sixbits_double_16bpp
+
 .macro CAPTURE_LOW_BITS_8BPP_ATARI reg
         // Pixel 0 in GPIO  7.. 2 ->  7.. 0
         // Pixel 1 in GPIO 13.. 8 -> 15.. 8
@@ -922,6 +926,13 @@ loop6d_16bpp_atarilc:
 
 
 preload_capture_line_atarilc_sixbits_double_16bpp:
+        ldr    r0, =palette_data_16
+        mov    r1, #64
+preload_loop:
+        ldr    r2, [r0], #4
+        subs   r1, r1, #1
+        bne    preload_loop
+
         SETUP_DUMMY_PARAMETERS
         b       capture_line_atarilc_sixbits_double_16bpp
 
@@ -1298,3 +1309,183 @@ preload_capture_line_atarilc2600_sixbits_double_8bpp:
         SETUP_DUMMY_PARAMETERS
         b       capture_line_atarilc2600_sixbits_double_8bpp
 
+
+
+
+
+
+.macro CAPTURE_R_G_BITS_DOUBLE_16BPP_WIDE_NES
+        // Pixel 0 in GPIO  7.. 2 ->  7.. 0
+        // Pixel 1 in GPIO 13.. 8 -> 23..16
+
+        mov    r9, #0
+        mov    r10, #0
+        tst    r8, #(0x02 << PIXEL_BASE)          //Y HI
+        eorne  r9, r9, #0x000020                  //bit 0
+        tst    r8, #(0x10 << PIXEL_BASE)          //Y LO
+        eorne  r9, r9, #0x000010                  //bit 1
+        tst    r8, #(0x02 << (PIXEL_BASE + 6))    //Y HI second pixel
+        eorne  r9, r9, #0x000008                  //bit 2
+        tst    r8, #(0x10 << (PIXEL_BASE + 6))    //Y LO second pixel
+        eorne  r9, r9, #0x000004                  //bit 3
+.endm
+
+.macro CAPTURE_B_R_BITS_DOUBLE_16BPP_WIDE_NES reg1 reg2
+        // Pixel 0 in GPIO  7.. 2 ->  7.. 0
+        // Pixel 1 in GPIO 13.. 8 -> 23..16
+
+
+        tst    r8, #(0x02 << PIXEL_BASE)          //Y HI
+        eorne  r9, r9, #0x000002                  //bit 4
+        tst    r8, #(0x10 << PIXEL_BASE)          //Y LO
+        eorne  r9, r9, #0x000001                  //bit 5
+        cmp    r9, #8
+        bge    not_emph_code1\@
+        mov    r12, #0
+        tst    r9, #0x1  //blue bit
+        orrne  r12, r12, #0x40
+        tst    r9, #0x4  //red bit
+        orrne  r12, r12, #0x80
+not_emph_code1\@:
+        orr    r9, r9, r12
+        tst    r8, #(0x02 << (PIXEL_BASE + 6))    //Y HI second pixel
+        eorne  r10, r10, #0x000020                //bit 0
+        tst    r8, #(0x10 << (PIXEL_BASE + 6))    //Y LO second pixel
+        eorne  r10, r10, #0x000010                //bit 1
+
+        ldr    r9, [r14, r9, lsl #2]
+        eor    r9, r9, \reg1
+        orr    \reg2, r9, r9, lsl #16
+
+.endm
+
+.macro CAPTURE_G_B_BITS_DOUBLE_16BPP_WIDE_NES reg1 reg2
+        // Pixel 0 in GPIO  7.. 2 ->  7.. 0
+        // Pixel 1 in GPIO 13.. 8 -> 23..16
+
+        tst    r8, #(0x02 << PIXEL_BASE)          //Y HI
+        eorne  r10, r10, #0x000008                //bit 2
+        tst    r8, #(0x10 << PIXEL_BASE)          //Y LO
+        eorne  r10, r10, #0x000004                //bit 3
+        tst    r8, #(0x02 << (PIXEL_BASE + 6))    //Y HI second pixel
+        eorne  r10, r10, #0x000002                //bit 4
+        tst    r8, #(0x10 << (PIXEL_BASE + 6))    //Y LO second pixel
+        eorne  r10, r10, #0x000001                //bit 5
+        cmp    r10, #8
+        bge    not_emph_code2\@
+
+        mov    r12, #0
+        tst    r10, #0x1  //blue bit
+        orrne  r12, r12, #0x40
+        tst    r10, #0x4  //blue bit
+        orrne  r12, r12, #0x80
+
+not_emph_code2\@:
+        orr    r10, r10, r12
+        ldr    r10, [r14, r10, lsl #2]
+        eor    r10, r10, \reg1
+        orr    \reg2, r10, r10, lsl #16
+.endm
+
+
+
+.macro  SKIP_PSYNC_NO_OLD_CPLD_PPU
+        push   {r7}
+        mov    r12, #0
+subsloop\@:
+        cmp    r7, #3
+        blt    nosubsloop\@
+        sub    r7, r7, #3
+        add    r12, r12, #1
+        b      subsloop\@
+nosubsloop\@:
+        orr    r12, r12, r7, lsl # 16
+        pop    {r7}
+        mov    r8, #0
+        SKIP_PSYNC_COMMON_NO_OLD_CPLD
+        mov    r7, r12, lsr #16
+        bic    r12, r12, #0xff0000
+skip_psync_no_old_loop1\@:
+        cmp    r7, #0
+        moveq  r7, r12
+        beq    no_r7_remainder\@
+        WAIT_FOR_PSYNC_EDGE_FAST           // wait for next edge of psync
+        sub    r7, r7, #1
+        b      skip_psync_no_old_loop1\@
+no_r7_remainder\@:
+        ldr    r14, =palette_data_16
+        ldr    r12, emphasis_bits
+        cmp    r7, #0
+        beq    noskip2\@
+skip_psync_no_old_loop2\@:
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_R_G_BITS_DOUBLE_16BPP_WIDE_NES                // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_B_R_BITS_DOUBLE_16BPP_WIDE_NES r11 r5                // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_G_B_BITS_DOUBLE_16BPP_WIDE_NES r11 r6                // input in r8
+        subs   r7, r7, #1
+        bne    skip_psync_no_old_loop2\@
+noskip2\@:
+        str    r12, emphasis_bits
+.endm
+
+        .ltorg
+
+
+        // *** 8 bit ***
+        .align 6
+        b       preload_capture_line_nes_sixbits_double_16bpp
+capture_line_nes_sixbits_16bpp:                                     //temp
+capture_line_nes_sixbits_double_16bpp:
+        push    {lr}
+        SETUP_VSYNC_DEBUG_16BPP_R11
+        push {r1}
+        add  r1, r1, r1, lsl #1  // *3
+        SKIP_PSYNC_NO_OLD_CPLD_PPU
+        pop {r14}
+        pop  {r1}
+        push {r14}
+        ldr    r14, =palette_data_16
+        ldr    r12, emphasis_bits
+loop6d_16bpp_nes:
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_R_G_BITS_DOUBLE_16BPP_WIDE_NES                // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_B_R_BITS_DOUBLE_16BPP_WIDE_NES r11 r5                // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_G_B_BITS_DOUBLE_16BPP_WIDE_NES r11 r6                // input in r8
+
+        WRITE_R5_R6_IF_LAST_16BPP
+        cmp     r1, #1
+        streq   r12, emphasis_bits
+        popeq   {r0, pc}
+
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_R_G_BITS_DOUBLE_16BPP_WIDE_NES               // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_B_R_BITS_DOUBLE_16BPP_WIDE_NES r11 r7                // input in r8
+        WAIT_FOR_PSYNC_EDGE_FAST                      // expects GPLEV0 in r4, result in r8
+        CAPTURE_G_B_BITS_DOUBLE_16BPP_WIDE_NES r11 r10                // input in r8
+
+        WRITE_R5_R6_R7_R10_16BPP
+
+        subs    r1, r1, #2
+        bne     loop6d_16bpp_nes
+        str    r12, emphasis_bits
+        pop     {r0, pc}
+
+emphasis_bits:
+        .word 0
+
+
+preload_capture_line_nes_sixbits_double_16bpp:
+        ldr    r0, =palette_data_16
+        mov    r1, #256
+preload_loop_NES:
+        ldr    r2, [r0], #4
+        subs   r1, r1, #1
+        bne    preload_loop_NES
+        str    r1, emphasis_bits
+        SETUP_DUMMY_PARAMETERS
+        b       capture_line_nes_sixbits_double_16bpp

@@ -6,6 +6,7 @@
 #include "logging.h"
 #include "rgb_to_hdmi.h"
 #include "startup.h"
+#include "audio/start.h"
 
 static const char *px_sampling_names[] = {
    "Normal",
@@ -66,26 +67,26 @@ static const char *bpp_names[] = {
 };
 
 static param_t params[] = {
-   {  SETUP_MODE,         "Setup Mode",         "setup_mode",         0,NUM_SETUP-1, 1 },
-   {    H_OFFSET,           "H Offset",           "h_offset",         1,        384, 4 },
-   {    V_OFFSET,           "V Offset",           "v_offset",         0,        256, 1 },
-   { MIN_H_WIDTH,        "Min H Width",        "min_h_width",       100,       1920, 8 },
-   {MIN_V_HEIGHT,       "Min V Height",       "min_v_height",       100,       1200, 2 },
-   { MAX_H_WIDTH,        "Max H Width",        "max_h_width",       120,       1920, 8 },
-   {MAX_V_HEIGHT,       "Max V Height",       "max_v_height",       120,       1200, 2 },
-   {    H_ASPECT,     "H Pixel Aspect",           "h_aspect",         0,         12, 1 },
-   {    V_ASPECT,     "V Pixel Aspect",           "v_aspect",         0,         12, 1 },
-   {   FB_SIZEX2,            "FB Size",            "fb_size",         0,          3, 1 },
-   {      FB_BPP,      "FB Bits/Pixel",      "fb_bits_pixel",         0,  NUM_BPP-1, 1 },
-   {       CLOCK,    "Clock Frequency",    "clock_frequency",   1000000,64000000, 1000 },
-   {    LINE_LEN,        "Line Length",        "line_length",       100,    5000,    1 },
-   {   CLOCK_PPM,    "Clock Tolerance",    "clock_tolerance",         0,  100000,  100 },
-   { LINES_FRAME,    "Lines per Frame",    "lines_per_frame",       250,    1200,    1 },
-   {   SYNC_TYPE,          "Sync Type",          "sync_type",         0, NUM_SYNC-1, 1 },
-   {  VSYNC_TYPE,        "V Sync Type",         "vsync_type",         0,NUM_VSYNC-1, 1 },
-   {  VIDEO_TYPE,         "Video Type",         "video_type",         0,NUM_VIDEO-1, 1 },
-   { PX_SAMPLING,     "Pixel Sampling",     "pixel_sampling",         0,   NUM_PS-1, 1 },
-   {          -1,                 NULL,                 NULL,         0,          0, 0 }
+   {  SETUP_MODE,         "Setup Mode",         "setup_mode",         0,NUM_SETUP-1, 1, 0 },
+   {    H_OFFSET,           "H Offset",           "h_offset",         1,        384, 4, 0 },
+   {    V_OFFSET,           "V Offset",           "v_offset",         0,        256, 1, 0 },
+   { MIN_H_WIDTH,        "Min H Width",        "min_h_width",       100,       1920, 8, 0 },
+   {MIN_V_HEIGHT,       "Min V Height",       "min_v_height",       100,       1200, 2, 0 },
+   { MAX_H_WIDTH,        "Max H Width",        "max_h_width",       120,       1920, 8, 0 },
+   {MAX_V_HEIGHT,       "Max V Height",       "max_v_height",       120,       1200, 2, 0 },
+   {    H_ASPECT,     "H Pixel Aspect",           "h_aspect",         0,         12, 1, 0 },
+   {    V_ASPECT,     "V Pixel Aspect",           "v_aspect",         0,         12, 1, 0 },
+   {   FB_SIZEX2,            "FB Size",            "fb_size",         0,          3, 1, 0 },
+   {      FB_BPP,      "FB Bits/Pixel",      "fb_bits_pixel",         0,  NUM_BPP-1, 1, 0 },
+   {       CLOCK,    "Clock Frequency",    "clock_frequency",   1000000,64000000, 1000, 0 },
+   {    LINE_LEN,        "Line Length",        "line_length",       100,    5000,    1, 0 },
+   {   CLOCK_PPM,    "Clock Tolerance",    "clock_tolerance",         0,  500000,  100, 0 },
+   { LINES_FRAME,    "Lines per Frame",    "lines_per_frame",       250,    1200,    1, 0 },
+   {   SYNC_TYPE,          "Sync Type",          "sync_type",         0, NUM_SYNC-1, 1, 0 },
+   {  VSYNC_TYPE,        "V Sync Type",         "vsync_type",         0,NUM_VSYNC-1, 1, 0 },
+   {  VIDEO_TYPE,         "Video Type",         "video_type",         0,NUM_VIDEO-1, 1, 0 },
+   { PX_SAMPLING,     "Pixel Sampling",     "pixel_sampling",         0,   NUM_PS-1, 1, 0 },
+   {          -1,                 NULL,                 NULL,         0,          0, 0, 0 }
 };
 
 typedef struct {
@@ -407,18 +408,26 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
         capinfo->video_type = VIDEO_PROGRESSIVE;
     }
 
+    if (get_audio_hardware_type() != AUDIO_NO_HARDWARE && get_parameter(F_AUDIO_CAP) && get_parameter(F_OPTIMISE)) {
+        if (capinfo->bpp < 16) {
+            capinfo->bpp = 16;         //force 16bpp if audio switched on and optimise set (some will be forced back below)
+        }
+    }
+
     if (capinfo->video_type == VIDEO_TELETEXT) {
         capinfo->bpp = 4; //force 4bpp for teletext
     } else if (capinfo->sample_width >= SAMPLE_WIDTH_9LO && capinfo->bpp == 4) {
         capinfo->bpp = 8; //force at least 8bpp in 12 bit modes as no capture loops for capture into 4bpp buffer
     } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp < 8) {
         capinfo->bpp = 8; //force 8bpp in 6 bit modes as no capture loops for 6 bit capture into 4 bpp buffer
-    } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp > 8 && (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_LUMACODE || get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_YUV)
-              && (get_parameter(F_NTSC_COLOUR) == 0 || (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) == 0)) {
-        capinfo->bpp = 8; //force 8bpp in 6 bit modes when pal artifact disabled
-    } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp > 8 && (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_ATARI_LUMACODE)
-              && (get_parameter(F_SCANLINES) == 0 || (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) == 0)) {
-        capinfo->bpp = 8; //force 8bpp in 6 bit modes when scanlines disabled
+
+    } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp == 8 && (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_LUMACODE || get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_YUV)
+              && get_parameter(F_NTSC_COLOUR) != 0 && (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) != 0) {
+        capinfo->bpp = 16; //force 16bpp in 6 bit modes when pal artifact enabled
+    } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp == 8 && (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_ATARI_LUMACODE)
+              && get_parameter(F_SCANLINES) != 0 && (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) != 0) {
+        capinfo->bpp = 16; //force 16bpp in 6 bit modes when scanlines enabled
+
     } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp > 8 && (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_ATARI_GTIA || get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_ATARI2600_LUMACODE)) {
         capinfo->bpp = 8; //force 8bpp in 6 bit modes when Atari GTIA or 2600 as no 16 bit capture loops
     } else if (capinfo->sample_width == SAMPLE_WIDTH_6 && capinfo->bpp > 8
@@ -428,6 +437,10 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
     } else if (capinfo->sample_width <= SAMPLE_WIDTH_3 && capinfo->bpp > 8) {
         capinfo->bpp = 8; //force 8bpp in 1 & 3 bit modes as no capture loops for 1 or 3 bit capture into 16bpp buffer
     }
+
+
+
+
 
 #ifdef USE_ARM_CAPTURE
     if ((_get_hardware_id() == _RPI2 || _get_hardware_id() == _RPI3) && capinfo->video_type != VIDEO_TELETEXT) {
@@ -468,33 +481,59 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
 
     if (get_parameter(F_SWAP_ASPECT)) {
         if (geometry->lines_per_frame > 287) {
-            if (h_aspect == v_aspect) {
-                h_aspect = 4;
-                v_aspect = 5;
-            } else if ((h_aspect << 1) == v_aspect) {
-                h_aspect = 2;
-                v_aspect = 5;
-            } else if (h_aspect == (v_aspect << 1)) {
-                h_aspect = 8;
-                v_aspect = 5;
-            } else if (h_aspect == 7 && v_aspect == 4) {
+            while (h_aspect < 4 && v_aspect < 4) { //un-normalise aspect ratios to 4 or greater
+                h_aspect <<= 1;
+                v_aspect <<= 1;
+            }
+            if (v_aspect == 4) {
                 v_aspect = 5;
             }
             if (geometry_min_v_height > 250) {
                 geometry_min_v_height = geometry_min_v_height * 4 / 5;
+                geometry_v_offset += ((geometry->min_v_height - geometry_min_v_height) >> 1);
             }
             geometry_max_v_height = geometry_max_v_height * 4 / 5;
         } else {
-            if (h_aspect == 4 && v_aspect == 5) {
-                v_aspect = 4;
-            } else if (h_aspect == 2 && v_aspect == 5) {
-                v_aspect = 4;
-            } else if (h_aspect == 8 && v_aspect == 5) {
-                v_aspect = 4;
-            } else if (h_aspect == 7 && v_aspect == 5) {
+            if (v_aspect == 5) {
                 v_aspect = 4;
             }
-            //geometry_max_v_height = geometry_max_v_height * 5 / 4;
+        }
+    }
+
+    if (h_aspect <= 4 && v_aspect <= 4 && h_aspect != 0 && v_aspect != 0) { //normalise 2:2, 3:3, 4:4 to 1:1
+        if (h_aspect == v_aspect) {
+            h_aspect = 1;
+            v_aspect = 1;
+        }
+        if ((h_aspect << 1) == v_aspect) { //normalise 2:4 to 1:2
+            h_aspect = 1;
+            v_aspect = 2;
+        }
+    }
+
+    if (get_vdisplay() > 1200 && get_vdisplay() < 2160 && get_parameter(F_INTEGER_ASPECT) == INTEGER_ASPECT_AUTO) {   //adjust the scaling aspect ratios slightly for screens above 1920x1200 and below 4K to better fill the screen in integer mode
+        if (h_aspect == 1 && v_aspect == 1) {
+            if (get_vdisplay() == 1440 && geometry_min_v_height > 240) {
+                h_aspect = 6;
+                v_aspect = 5;
+            }
+        } else if (h_aspect == 1 && v_aspect == 2) {
+            if (get_vdisplay() == 1440 && geometry_min_v_height > 240) {
+                h_aspect = 3;
+                v_aspect = 5;
+            }
+        } else if (h_aspect == 4 && v_aspect == 5) {
+            if (get_vdisplay() == 1440)
+            {
+                h_aspect = 5;
+                v_aspect = 6;
+            } else {
+                h_aspect = 6;
+                v_aspect = 7;
+            }
+        } else if (h_aspect == 2 && v_aspect == 5) {
+            h_aspect = 3;
+            v_aspect = 7;
         }
     }
 
@@ -522,9 +561,9 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
           || (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_NTSCARTIFACT_BW)
           || (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_NTSCARTIFACT_BW_AUTO))
           && capinfo->bpp == 8 && capinfo->sample_width <= SAMPLE_WIDTH_6) {
-            capinfo->border = get_parameter(F_BORDER_COLOUR);
+            capinfo->border = get_border_colour();
         } else {
-            capinfo->border = get_parameter(F_BORDER_COLOUR);
+            capinfo->border = get_border_colour();
             if (get_parameter(F_OUTPUT_INVERT) == INVERT_Y) {
                 capinfo->border ^= 0x12;
             }
@@ -574,17 +613,34 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
     }
 
     if (scaling == GSCALING_INTEGER && v_size43 == v_size && h_size > h_size43) {
-        //if ((geometry_max_h_width >= 512 && geometry_max_h_width <= 800) || (geometry_max_h_width > 360 && geometry_max_h_width <= 400)) {
-        //h_size43 = (h_size43 * 912) / 720;           //adjust 4:3 ratio on widescreen resolutions to account for up to 900 pixel wide integer sample capture
-        if (geometry_min_h_width > 800) {
+        if (geometry_min_h_width > 800 || get_parameter(F_INTEGER_SCALING) == INTEGER_SCALING_FULL_WIDTH) {
             h_size43 = h_size;
-        } else {
-            h_size43 = (h_size43 * 800) / 720;           //adjust 4:3 ratio on widescreen resolutions to account for up to 800 pixel wide integer sample capture
+        } else if (get_parameter(F_INTEGER_SCALING) == INTEGER_SCALING_ENHANCED_4_3) {
+            if (h_size43 == 640){ //increase width for 800x480
+                h_size43 = 720;
+            } else if (h_size43 == 800){ //increase width for 1024x600
+                h_size43 = 912;
+            } else if (h_size43 == 960){ //increase width for 1280x720
+                h_size43 = 1120;
+            } else if (h_size43 == 1024){ //increase width for 1366x768
+                h_size43 = 1080;
+            } else if (h_size43 == 1066){ //increase width for 1280x800
+                h_size43 = 1200;
+            } else if (h_size43 == 1200){ //increase width for 1600x900
+                h_size43 = 1320;
+            } else if (h_size43 == 1400){ //increase width for 1680x1050
+                h_size43 = 1560;
+            } else if (h_size43 == 1440){ //increase width for 1920x1080
+                h_size43 = 1600;
+            } else if (h_size43 == 1600){ //increase width for 1920x1200
+                h_size43 = 1600;
+            } else if (h_size43 == 1920){ //increase width for 2560x1440
+                h_size43 = 2160;
+            } else if (h_size43 == 2880){ //increase width for 3840x2880
+                h_size43 = 3200;
+                //h_size43 = (((h_size43 * 800) / 720) / 40 ) * 40;           //adjust 4:3 ratio on 16:9 widescreen resolutions to account for up to 800 pixel wide integer sample capture
+            }
         }
-
-        //if (h_size43 > h_size) {
-        //    h_size43 = h_size;
-        //}
     }
 
     int double_width = (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) >> 1;
@@ -685,7 +741,7 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
         vscale = (vscale >> 1) << 1;
     }
 
-    if (h_aspect != 0 && v_aspect !=0 && get_parameter(F_INTEGER_ASPECT) == 0) {
+    if (h_aspect != 0 && v_aspect !=0 && get_parameter(F_INTEGER_ASPECT) != INTEGER_ASPECT_DISABLED) {
         int new_hs = hscale;
         int new_vs = vscale;
         double h_ratio;
@@ -767,9 +823,6 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
     capinfo->chars_per_line = ((geometry_min_h_width + 7) >> 3) << double_width;
     capinfo->nlines         = geometry_min_v_height;
 
-    //log_info("scaling size = %d, %d, %d, %f",standard_width, adjusted_width, adjusted_height, ratio);
-    //log_info("scaling h = %d, %d, %f, %d, %d, %d, %d",h_size, h_size43, hscalef, hscale, hborder, hborder43, newhborder43);
-    //log_info("scaling v = %d, %d, %f, %d, %d, %d, %d",v_size, v_size43, vscalef, vscale, vborder, vborder43, newvborder43);
 
     caphscale = hscale;
     capvscale = vscale;
@@ -824,6 +877,9 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
                 caphscale = ((h_size << double_width) / capinfo->width);
                 capvscale = ((v_size << double_height) / capinfo->height);
             }
+
+            //log_info("scaling h = %d, %d, %d, %d, %d, %d",h_size, h_size43, hscale, hborder);
+            //log_info("scaling v = %d, %d, %d, %d, %d, %d",v_size, v_size43, vscale, vborder);
         }
         break;
         case    GSCALING_MANUAL43:
@@ -914,7 +970,7 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
         int apparent_height = get_vdisplay();
         double_width = (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) >> 1;
         double_height = capinfo->sizex2 & SIZEX2_DOUBLE_HEIGHT;
-        hscale >>= double_width;
+        //hscale >>= double_width;
         //if (_get_hardware_id() == _RPI && !uneven && (capinfo->bpp == 16 || (capinfo->bpp != 16 && capinfo->nlines > 288))) {
         if (_get_hardware_id() == _RPI && capinfo->bpp == 16 && !uneven && get_true_vdisplay() > 288) {
             if (get_gscaling() == GSCALING_INTEGER) {
@@ -925,7 +981,7 @@ void geometry_get_fb_params(capture_info_t *capinfo) {
                 if (left >=0 && top >=0) {
                     right = left;
                     bottom = top;
-                    capinfo->width = actual_width;
+                    capinfo->width = actual_width << double_width;
                     capinfo->height = actual_height << double_height;
                 } else {
                     left = 0;
@@ -1007,12 +1063,17 @@ int get_vdisplay() {
         v_size = 1080;
     } else if (v_size <= 288) {
         v_size <<= 1;
+    } else if (v_size == 540 && get_hdisplay() == 1920){
+        v_size <<= 1;
     }
     return v_size;
 }
 
 int get_true_vdisplay() {
     int v_size = (*PIXELVALVE2_VERTB) & 0xFFFF;
+    if (v_size == 540 && get_hdisplay() == 1920){
+        v_size <<= 1;
+    }
     return v_size;
 }
 

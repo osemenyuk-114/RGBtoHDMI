@@ -376,22 +376,20 @@ wait\@:
         ldr    r8, [r4, r9]
         eor    r8, r3
         tst    r8, #PSYNC_MASK
-        tsteq  r8, #0x80000000
-        beq    wait\@
         eor    r8, r3
+        tsteq  r8, #FINAL_BIT
+        beq    wait\@
 
         add    r9, r9, #4
-        cmp    r9, #(GPU_SYNC_offset - GPU_DATA_0_offset)
-        addeq  r9, r9, #4
-        cmp    r9, #GPU_DATA_5_offset
+        cmp    r9, #GPU_DATA_6_offset
         moveq  r9, #0
         eoreq  r3, r3, #PSYNC_MASK
 
 got_sample\@:
         stmia  r10, {r8,r9}
-        bic    r8, r8, #0x01000000
-        tst    r8, #0x4000
-        orrne  r8, r8, #0x01000000
+        bic    r8, r8, #MUX_MASK
+        tst    r8, #ALT_MUX_MASK
+        orrne  r8, r8, #MUX_MASK
 
         pop    {r9-r10}
 .endm
@@ -407,7 +405,7 @@ capturebusy\@:
         cmp    r8, #0
         bne    capturebusy\@
         //zero out ram copy and GPU data registers (r8 is already zero)
-        mov    r14, #GPU_DATA_5_offset
+        mov    r14, #GPU_DATA_6_offset
 clear_regs\@:
         str    r8, [r10, r14]
         subs   r14, r14, #4
@@ -585,11 +583,11 @@ skip_psync_loop\@:
         ldr    r9, [r9]
         tst    r3, #BIT_NO_SKIP_HSYNC
         orrne  r8, r8, #SIMPLE_SYNC_FLAG        //flag sync command
-        orrne  r8, r9, lsl #16                  //or in sync command
+        orrne  r8, r9, lsl #20                  //or in sync command
         str    r8, [r4, #(GPU_COMMAND_offset - GPU_DATA_0_offset)]  //command register
         beq    skip_psync_simple_fast\@
 wait_for_simple_sync\@:
-        ldr    r8, [r4, #(GPU_SYNC_offset - GPU_DATA_0_offset)]     //sync register
+        ldr    r8, [r4, #GPU_DATA_0_offset]     //sync flag
         tst    r8, #1
         beq    wait_for_simple_sync\@
 skip_psync_simple_fast\@:
@@ -1074,7 +1072,8 @@ skip_psync_loop_simple_fast_loop\@:
         // Pixel in GPIO 13.. 2 -> 15.. 0
         and    r9, r8, r14
         eor    r10, \reg, r9, lsr #(PIXEL_BASE)
-        tst    r8, #MUX_MASK
+        tst    r3, #BITDUP_ENABLE_FFOSD
+        tstne  r8, #MUX_MASK
         orrne  r3, #BITDUP_FFOSD_DETECTED
 .endm
 
@@ -1082,7 +1081,8 @@ skip_psync_loop_simple_fast_loop\@:
         // Pixel in GPIO 13.. 2 -> 31.. 16
         and    r9, r8, r14
         eor    \reg, r10, r9, lsl #(16 - PIXEL_BASE)
-        tst    r8, #MUX_MASK
+        tst    r3, #BITDUP_ENABLE_FFOSD
+        tstne  r8, #MUX_MASK
         orrne  r3, #BITDUP_FFOSD_DETECTED
 .endm
 
@@ -1093,7 +1093,8 @@ skip_psync_loop_simple_fast_loop\@:
         eor    r9, r9, #(GREY_PIXELS & 0x0ff) << PIXEL_BASE
         eors   r9, r9, #(GREY_PIXELS & 0xf00) << PIXEL_BASE
         bicne  r3, #BITDUP_LINE_CONDITION_DETECTED
-        tst    r8, #MUX_MASK
+        tst    r3, #BITDUP_ENABLE_FFOSD
+        tstne  r8, #MUX_MASK
         orrne  r3, #BITDUP_FFOSD_DETECTED
         orrne  r10, #0xff00
         orrne  r10, #0x00ff
@@ -1106,7 +1107,8 @@ skip_psync_loop_simple_fast_loop\@:
         eor    r9, r9, #(GREY_PIXELS & 0x0ff) << PIXEL_BASE
         eors   r9, r9, #(GREY_PIXELS & 0xf00) << PIXEL_BASE
         bicne  r3, #BITDUP_LINE_CONDITION_DETECTED
-        tst    r8, #MUX_MASK
+        tst    r3, #BITDUP_ENABLE_FFOSD
+        tstne  r8, #MUX_MASK
         orrne  r3, #BITDUP_FFOSD_DETECTED
         orrne  \reg, \reg, #(0xff000000)
         orrne  \reg, \reg, #(0x00ff0000)
@@ -1558,22 +1560,6 @@ donerpi0_1_b\@:
 skip_armv6_instruction\@:
         mrcne  p15, 0, \reg, c9, c13, 0    //this arm v7 / v8 instruction gets skipped on arm v6 without faulting (saves a branch)
 .endm
-
-#ifdef MULTI_BUFFER
-.macro FLIP_BUFFER
-        // Skip the multi buffering in mode 7 and probe mode
-        tst    r3, #(BIT_INTERLACED_VIDEO | BIT_PROBE)
-        bne    noflip\@
-        // Flip to the last completed draw buffer
-        // It seems the GPU delays this until the next vsync
-        push   {r0-r3}
-        mov    r14, r3, lsr #OFFSET_LAST_BUFFER
-        and    r0, r14, #3
-        bl     swapBuffer
-        pop    {r0-r3}
-noflip\@:
-.endm
-#endif
 
 .macro KEY_PRESS_DETECT mask, ret, counter
         //enters with sw1_power_up in r9

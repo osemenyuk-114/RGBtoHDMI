@@ -34,6 +34,7 @@ enum {
    PALETTE_RGBICGA,
    PALETTE_XRGB,
    PALETTE_LASER,
+   PALETTE_VIDEO7,
    PALETTE_RGBISPECTRUM,
    PALETTE_RGBISPECTRUMLUMACODE,
    PALETTE_SPECTRUM,
@@ -63,6 +64,10 @@ enum {
    PALETTE_COMMODORE64,
    PALETTE_COMMODORE64_REV1,
    PALETTE_VIC20,
+   PALETTE_NES,
+   PALETTE_MASTER_SYSTEM,
+   PALETTE_INTELLIVISION_LUMACODE,
+   PALETTE_G7000,
    PALETTE_ATARI800_PAL,
    PALETTE_ATARI800_NTSC,
    PALETTE_ATARI2600_PAL,
@@ -199,6 +204,13 @@ enum {
 };
 
 enum {
+    HDMI_AUTO_OFF,
+    HDMI_AUTO_FORCE_DVI,
+    HDMI_AUTO_FULL,
+    NUM_HDMI_AUTO
+};
+
+enum {
     HDMI_DVI,
     HDMI_AUTO,
     HDMI_RGB_LIMITED,
@@ -240,6 +252,36 @@ enum {
 };
 
 enum {
+    MONO_PALETTE_GREEN,
+    MONO_PALETTE_BLUE,
+    MONO_PALETTE_RED,
+    NUM_MONO_PAL
+};
+
+enum {
+    INTEGER_SCALING_NORMAL_4_3,
+    INTEGER_SCALING_ENHANCED_4_3,
+    INTEGER_SCALING_FULL_WIDTH,
+    NUM_INTEGER_SCALING
+};
+
+enum {
+    INTEGER_ASPECT_FIXED,
+    INTEGER_ASPECT_AUTO,
+    INTEGER_ASPECT_DISABLED,
+    NUM_INTEGER_ASPECT
+};
+
+enum {
+    CLOCK_SAMPLES,
+    CLOCK_PLL_SAMPLES,
+    CLOCK_PLL,
+    CLOCK_PLL_FAST,
+    NUM_CLOCK
+};
+
+
+enum {
    F_AUTO_SWITCH,
    F_RESOLUTION,
    F_REFRESH,
@@ -273,6 +315,7 @@ enum {
    F_SWAP_ASPECT,
    F_OUTPUT_COLOUR,
    F_OUTPUT_INVERT,
+   F_MONO_PALETTE,
    F_SCANLINES,
    F_SCANLINE_LEVEL,
    F_CROP_BORDER,
@@ -296,6 +339,7 @@ enum {
    F_POWERUP_MESSAGE,
    F_YUV_PIXEL_DOUBLE,
    F_INTEGER_ASPECT,
+   F_INTEGER_SCALING,
 
    F_PROFILE_NUM,
    F_H_WIDTH,
@@ -304,13 +348,24 @@ enum {
    F_LINE_LEN,
    F_H_OFFSET,
    F_V_OFFSET,
+   F_BORDER_WIDTH,
+   F_BORDER_HEIGHT,
+
+   F_WAVS,
+   F_AUDIO_CAP,
+   F_AUDIO_MODE,
+   F_DMA,
+   F_DMA_DELAY,
+   F_CLOCK_SYNC,
+   F_OPTIMISE,
+   F_LIVE_DEBUG,
+   F_DEBUG_MENU,
 
    F_FRONTEND,       //must be last
 
    MAX_PARAMETERS
 
 };
-
 
 void osd_init();
 void osd_clear();
@@ -325,9 +380,11 @@ void osd_update_fast(uint32_t *osd_base, int bytes_per_line);
 void osd_display_interface(int line);
 int lumacode_multiplier();
 int  osd_active();
+void set_osd_active();
 int menu_active();
 int  osd_key(int key);
-void osd_update_palette();
+int get_border_colour();
+void osd_update_palette(int hardware_direct);
 void process_profile(int profile_number);
 void process_sub_profile(int profile_number, int sub_profile_number);
 void load_profiles(int profile_number, int save_selected);
@@ -340,4 +397,5 @@ int get_existing_frontend(int frontend);
 void set_auto_name(char* name);
 int normalised_gamma_correct(int old_value);
 int get_inhibit_palette_dimming16();
+void set_feature(int num, int value);
 #endif

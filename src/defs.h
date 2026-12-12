@@ -54,6 +54,8 @@
 
 #define VSYNCINT 16
 
+
+
 // Control bits (maintained in r3)
 
 //the BITDUP bits reuse some bits in the inner capture loops
@@ -139,25 +141,30 @@
 
 #define BIT_BOTH_BUFFERS (BIT_DRAW_BUFFER | BIT_DISP_BUFFER)
 
+
 #ifdef __ASSEMBLER__
 #define GPU_COMMAND_BASE_OFFSET 0x000000a0
 
-//#define GPU_DATA_0  (PERIPHERAL_BASE + 0x000000a4)
-//#define GPU_DATA_1  (PERIPHERAL_BASE + 0x000000a8)
-//#define GPU_DATA_2  (PERIPHERAL_BASE + 0x000000ac)
-//#define GPU_SYNC    (PERIPHERAL_BASE + 0x000000b0)  //gap in data block to allow fast 3 register read on ARM side
-//#define GPU_DATA_3  (PERIPHERAL_BASE + 0x000000b4)  //using a single ldr and a two register ldmia
-//#define GPU_DATA_4  (PERIPHERAL_BASE + 0x000000b8)  //can't use more than a single unaligned two register ldmia on the peripherals
-//#define GPU_DATA_5  (PERIPHERAL_BASE + 0x000000bc)
+//used in command reg
+#define  TERMINATE_FLAG    (1<<31)
+#define  SYNC_ABORT_FLAG   (1<<30)
+#define  LEADING_SYNC_FLAG (1<<16)
+#define  SIMPLE_SYNC_FLAG  (1<<15)
+#define  HIGH_LATENCY_FLAG (1<<14)
+#define  OLD_FIRMWARE_FLAG (1<<13)
+
+//used in data reg
+#define  FINAL_BIT         (1<<31)
+#define  ALT_MUX_MASK      0x00004000;
 
 #define GPU_COMMAND_offset 0x00
 #define GPU_DATA_0_offset  0x04
 #define GPU_DATA_1_offset  0x08
 #define GPU_DATA_2_offset  0x0c
-#define GPU_SYNC_offset    0x10
-#define GPU_DATA_3_offset  0x14
-#define GPU_DATA_4_offset  0x18
-#define GPU_DATA_5_offset  0x1c
+#define GPU_DATA_3_offset  0x10
+#define GPU_DATA_4_offset  0x14
+#define GPU_DATA_5_offset  0x18
+#define GPU_DATA_6_offset  0x1c
 
 #define GPIO_BASE_OFFSET  0x200000
 #define GPSET0_OFFSET     0x00001C
@@ -166,13 +173,15 @@
 
 #if defined(RPI4)
 #define INTPEND2_OFFSET   0x00B204    //SMI interrupt (GPU # 48 used for vsync) is actually in IRQ0_PENDING1 on pi 4 (0xfe00b204)
+#define PV2_INTSTAT       0x20a028
 #else
 #define INTPEND2_OFFSET   0x00B208
+#define PV2_INTSTAT       0x807028
 #endif
 
 #define SMICTRL_OFFSET    0x600000
 
-//#define GPFSEL0 (PERIPHERAL_BASE + 0x200000)  // controls GPIOs 0..9
+//#define GPFSEL0 (volatile uint32_t *)(_get_peripheral_base() + 0x200000)  // controls GPIOs 0..9
 //#define GPFSEL1 (PERIPHERAL_BASE + 0x200004)  // controls GPIOs 10..19
 //#define GPFSEL2 (PERIPHERAL_BASE + 0x200008)  // controls GPIOs 20..29
 //#define GPEDS0  (PERIPHERAL_BASE + 0x200040)
@@ -256,6 +265,13 @@ typedef struct {
 
 #endif // __ASSEMBLER__
 
+#define AUDIO_TEST_DURATION 100000000 //100 milliseconds
+
+#define AUDIO_CLOCK_PIN 15
+#define AUDIO_DATA1_PIN 24
+#define AUDIO_DATA2_PIN 25
+
+
 // Quad Pixel input on GPIOs 2..13
 #define PIXEL_BASE   (2)
 
@@ -316,7 +332,7 @@ typedef struct {
 #define MIN_STRING_LIMIT 125
 
 #define MAX_CPLD_FILENAMES 24
-#define MAX_FILENAME_WIDTH 40
+#define MAX_FILENAME_WIDTH 64
 #define MAX_PROFILES 512
 #define MAX_SUB_PROFILES 64
 #define MAX_FAVOURITES 10
@@ -332,10 +348,10 @@ typedef struct {
 #define NOT_FOUND_STRING "Not Found"
 #define NONE_STRING "None"
 #define MAX_NAMES 64
-#define MAX_NAMES_WIDTH 32
+#define MAX_NAMES_WIDTH 256
 #define MAX_JITTER_LINES 8
 
-#define CUSTOM_PROFILE_FOLDER "_Custom_"
+#define CUSTOM_PROFILE_FOLDER "_Custom"
 #define CUSTOM_PROFILE_NAME "Custom_Profile_"
 
 #define CAPTURE_FILE_BASE "capture"
@@ -347,7 +363,7 @@ typedef struct {
 
 #define ONE_BUTTON_FILE "/Button_Mode.txt"
 #define FORCE_BLANK_FILE "/cpld_firmware/Delete_This_File_To_Erase_CPLD.txt"
-#define FORCE_UPDATE_FILE "/cpld_firmware/Delete_This_File_To_Check_CPLD.txt"
+#define FORCE_UPDATE_FILE "/cpld_firmware/Delete_This_File_To_Check_CPLD_(%02x_%02x_%02x).txt"
 #define FORCE_BLANK_FILE_MESSAGE "Deleting this file will force the CPLD to be erased on the next reset\r\n"
 #define FORCE_UPDATE_FILE_MESSAGE "Deleting this file will force a CPLD update check on the next reset\r\n"
 #define BLANK_FILE "/cpld_firmware/recovery/blank/BLANK.xsvf"
@@ -370,7 +386,7 @@ typedef struct {
 
 
 #define BBC_VERSION 0x79
-#define RGB_VERSION 0x94
+#define RGB_VERSION 0x95
 #define YUV_VERSION 0x91
 
 //these defines are adjusted for different clock speeds
@@ -398,7 +414,7 @@ typedef struct {
 #define AUTO_REFRESH 2
 #define DEFAULT_SCALING 0
 #define DEFAULT_FILTERING 8
-#define DEFAULT_HDMI_AUTO 1
+#define DEFAULT_HDMI_AUTO 2
 
 #define DISABLE_PI1_PI2_OVERCLOCK 1
 #define DISABLE_SETTINGS_OVERCLOCK 2
@@ -422,7 +438,7 @@ typedef struct {
 #define GENLOCK_NLINES_THRESHOLD 350
 #define GENLOCK_FORCE 1
 
-#define GENLOCK_PPM_STEP 334
+#define GENLOCK_PPM_STEP 200
 #define GENLOCK_MAX_STEPS 6
 #define GENLOCK_THRESHOLDS {0, 5, 10, 16, 25, 35}
 #define GENLOCK_LOCKED_THRESHOLD 2
@@ -441,6 +457,8 @@ typedef struct {
 
 // PLL registers, from:
 // https://github.com/F5OEO/librpitx/blob/master/src/gpio.h
+#define CM_HSMDIV (0x08c/4)
+
 #define PLLA_ANA1 (0x1014/4)
 #define PLLA_CTRL (0x1100/4)
 #define PLLA_FRAC (0x1200/4)
@@ -493,12 +511,18 @@ typedef struct {
 #define PIXELVALVE2_HORZB (volatile uint32_t *)(_get_peripheral_base() + 0x20a010)
 #define PIXELVALVE2_VERTA (volatile uint32_t *)(_get_peripheral_base() + 0x20a014)
 #define PIXELVALVE2_VERTB (volatile uint32_t *)(_get_peripheral_base() + 0x20a018)
+#define PIXELVALVE2_INTEN (volatile uint32_t *)(_get_peripheral_base() + 0x20a024)
+#define PIXELVALVE2_INTSTAT (volatile uint32_t *)(_get_peripheral_base() + 0x20a028)
+#define PIXELVALVE2_VSYNC_MASK (1<<7)
 #define EMMC_LEGACY       (volatile uint32_t *)(_get_peripheral_base() + 0x2000d0)
 #else
 #define PIXELVALVE2_HORZA (volatile uint32_t *)(_get_peripheral_base() + 0x80700c)
 #define PIXELVALVE2_HORZB (volatile uint32_t *)(_get_peripheral_base() + 0x807010)
 #define PIXELVALVE2_VERTA (volatile uint32_t *)(_get_peripheral_base() + 0x807014)
 #define PIXELVALVE2_VERTB (volatile uint32_t *)(_get_peripheral_base() + 0x807018)
+#define PIXELVALVE2_INTEN (volatile uint32_t *)(_get_peripheral_base() + 0x807024)
+#define PIXELVALVE2_INTSTAT (volatile uint32_t *)(_get_peripheral_base() + 0x807028)
+#define PIXELVALVE2_VSYNC_MASK (1<<7)
 #endif
 
 #define PM_RSTC  (volatile uint32_t *)(_get_peripheral_base() + 0x10001c)
@@ -514,6 +538,8 @@ typedef struct {
 #define A2W_PLL_CHANNEL_DISABLE               (1 << 8)
 #define GZ_CLK_BUSY                           (1 << 7)
 #define GZ_CLK_ENA                            (1 << 4)
+#define GP_CLK0_CTL (volatile uint32_t *)(_get_peripheral_base() + 0x101070)
+#define GP_CLK0_DIV (volatile uint32_t *)(_get_peripheral_base() + 0x101074)
 #define GP_CLK1_CTL (volatile uint32_t *)(_get_peripheral_base() + 0x101078)
 #define GP_CLK1_DIV (volatile uint32_t *)(_get_peripheral_base() + 0x10107C)
 #define CM_PLLA     (volatile uint32_t *)(_get_peripheral_base() + 0x101104)
@@ -556,7 +582,8 @@ typedef struct {
 #define   PALETTECONTROL_C64_LUMACODE          7
 #define   PALETTECONTROL_ATARI_LUMACODE        8
 #define   PALETTECONTROL_ATARI2600_LUMACODE    9
-#define   NUM_CONTROLS                         10
+#define   PALETTECONTROL_NES_LUMACODE          10
+#define   NUM_CONTROLS                         11
 
 #define   INHIBIT_PALETTE_DIMMING_16_BIT 0x80000000
 
@@ -596,12 +623,6 @@ typedef struct {
 #define  MODE_SET1       0
 #define  MODE_SET2       1
 
-#define  SYNC_ABORT_FLAG   0x80000000
-#define  LEADING_SYNC_FLAG 0x00010000
-#define  SIMPLE_SYNC_FLAG  0x00008000
-#define  HIGH_LATENCY_FLAG 0x00004000
-#define  OLD_FIRMWARE_FLAG 0x00002000
-
 #define  CPLD_NORMAL      0
 #define  CPLD_BLANK       1
 #define  CPLD_UNKNOWN     2
@@ -615,3 +636,40 @@ typedef struct {
 #define Bit32u uint32_t
 #define Bit8u uint8_t
 #define Bitu uint32_t
+
+#define VPU0_CODE_OFFSET 0x00
+#define VPU1_CODE_OFFSET 0x10
+#define VPU_INTERRUPT_OFFSET 0x20
+
+#define INT_BASE ((volatile uint32_t *)(_get_peripheral_base() + 0x00B000))
+
+//#define SMI_DSR0 ((volatile uint32_t *)0xc8800000)
+#define SMI_DSR0 ((volatile uint32_t *)(_get_peripheral_base() + 0x600010))
+
+/*
+Working registers for comms
+
+SMI_DSR0	0x7e600010	RW	32	0xffffffff	0x0101000c
+SMI_DSW0	0x7e600014	RW	32	0xffffffff	0x0101000c
+SMI_DSR1	0x7e600018	RW	32	0xffffffff	0x0101000c
+SMI_DSW1	0x7e60001c	RW	32	0xffffffff	0x0101000c
+SMI_DSR2	0x7e600020	RW	32	0xffffffff	0x0101000c
+SMI_DSW2	0x7e600024	RW	32	0xffffffff	0x0101000c
+SMI_DSR3	0x7e600028	RW	32	0xffffffff	0x0101000c
+SMI_DSW3	0x7e60002c	RW	32	0xffffffff	0x0101000c
+
+
+PWM_RNG1	0x7e20c010	RW	32	0xffffffff	0x00000020
+PWM_DAT1	0x7e20c014	RW	32	0xffffffff	0000000000
+
+
+PWM_RNG2	0x7e20c020	RW	32	0xffffffff	0x00000020
+PWM_DAT2	0x7e20c024	RW	32	0xffffffff	0000000000
+
+slower:
+ST_C0	0x7e00300c	RW	32	0xffffffff	0000000000
+ST_C1	0x7e003010	RW	32	0xffffffff	0000000000
+ST_C2	0x7e003014	RW	32	0xffffffff	0000000000
+ST_C3	0x7e003018	RW	32	0xffffffff	0000000000
+
+*/

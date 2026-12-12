@@ -26,6 +26,7 @@ int  get_vsync_width_lines();
 int  get_sync_detected();
 int  get_50hz_state();
 int  get_core_1_available();
+double get_original_pllh_clock();
 
 void set_parameter(int parameter, int value);
 int get_parameter(int parameter);
@@ -56,5 +57,14 @@ void start_vc_bench(int type);
 void refresh_cpld();
 // Reboot the system immediately
 void reboot();
-
+void write_palette(uint32_t * current_palette);
+void terminate_vc_0();
+void start_vc_0();
+void start_vc_1( uint32_t flags, uint32_t param1, uint32_t param2, uint32_t param3);
+void set_vc_irq_vectors();
+void init_gpclk0(int source, int divisor);
+uint32_t get_GPU_top_bits();
+int get_cpuspeed();
+int get_system_stable();
+void set_pll_frequency(double f, int pll_ctrl, int pll_fract);
 #endif

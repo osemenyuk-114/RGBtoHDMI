@@ -1,4 +1,5 @@
-~*
+#*
+*~
 build/
 fp-info-cache
 *-backups/
@@ -6,4 +7,6 @@ fp-info-cache
 *.bak
 *PCB*.png
 docs/
+src/scripts/releases/
+src/scripts/gitversion.h
 not_in_git/

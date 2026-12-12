@@ -24,7 +24,9 @@
 #include "startup.h"
 #include "vid_cga_comp.h"
 #include <math.h>
-
+#include "audio/start.h"
+#include "audio/hw.h"
+#include "audio/dma.h"
 // =============================================================
 // Definitions for the size of the OSD
 // =============================================================
@@ -40,10 +42,6 @@
 #define DEFAULT_CPLD_FIRMWARE_DIR "/cpld_firmware/recovery"
 #define DEFAULT_CPLD_FIRMWARE_DIR12 "/cpld_firmware/recovery12"
 #define DEFAULT_CPLD_UPDATE_DIR "/cpld_firmware/6-12_bit"
-#define DEFAULT_CPLD_UPDATE_DIR_3BIT "/cpld_firmware/3_bit"
-#define DEFAULT_CPLD_UPDATE_DIR_ATOM "/cpld_firmware/atom"
-#define MONO_BOARD_DEFAULT "Commodore_/Commodore_64_Lumacode_"
-
 #define PI 3.14159265f
 // =============================================================
 // Definitions for the key press interface
@@ -100,6 +98,7 @@ static char *default_palette_names[] = {
    "RGBI_(CGA)",
    "RGBI_(XRGB-NTSC)",
    "RGBI_(XRGB-Apple)",
+   "RGBI_(XRGB-Video7)",
    "RGBI_(Spectrum)",
    "RGBI_(Lumacode)",
    "RGBrgb_(Spectrum)",
@@ -129,6 +128,10 @@ static char *default_palette_names[] = {
    "Commodore_64",
    "Commodore_64_Rev1",
    "VIC_20",
+   "NES",
+   "RGB6(Lumacode)",
+   "Intellivision_(Lumacode)",
+   "G7000",
    "Atari_800_PAL",
    "Atari_800_NTSC",
    "Atari_2600_PAL",
@@ -150,7 +153,8 @@ static const char *palette_control_names[] = {
    "Atari GTIA YUV",
    "4 Bit Lumacode",
    "6/8 Bit Lumacode",
-   "8 Bit Lumacode"
+   "8 Bit Lumacode",
+   "9 Bit (6+3) Lumacode"
 };
 
 static const char *return_names[] = {
@@ -289,7 +293,7 @@ static const char *frontend_names_mono_luma[] = {
 };
 
 static const char *genlock_speed_names[] = {
-   "Slow (333PPM)",
+   "Slow (200PPM)",
    "Medium (1000PPM)",
    "Fast (2000PPM)"
 };
@@ -314,7 +318,8 @@ static const char *even_scaling_names[] = {
 
 static const char *hdmi_auto_names[] = {
    "Manual",
-   "Auto"
+   "Auto With DVI Exceptions",
+   "Full Auto"
 };
 
 static const char *screencap_names[] = {
@@ -358,7 +363,7 @@ static const char *refresh_names[] = {
    "EDID 50Hz-60Hz",
    "Force 50Hz-60Hz",
    "Force 50Hz-Any",
-   "50Hz"
+   "50Hz (Not Auto Res.)"
 };
 
 static const char *saved_config_names[] = {
@@ -369,9 +374,16 @@ static const char *saved_config_names[] = {
    "Alt 4"
 };
 
-static const char *integer_names[] = {
-   "Normal",
-   "Maximise"
+static const char *integer_scaling_names[] = {
+   "Exact 4:3",
+   "Enhanced 4:3",
+   "Full Width"
+};
+
+static const char *integer_aspect_names[] = {
+   "Fixed",
+   "Auto Adjust",
+   "Disabled (Fill)"
 };
 
 
@@ -386,6 +398,30 @@ static const char *pal_odd_names[] = {
    "All Colours"
 };
 
+static const char *mono_palette_names[] = {
+   "Normal (Green Input)",
+   "Use Blue (Swap Grn/Blu)",
+   "Use Red (Swap Grn/Red)"
+};
+
+static const char *dma_names[] = {
+   "Direct",
+   "Delayed DMA"
+};
+
+static const char *clock_sync_names[] = {
+   "Samples Only",
+   "Fixed PLL + Samples",
+   "Variable PLL",
+   "Variable PLL (Fast)"
+};
+
+static const char *audio_mode_names[] = {
+   "Stereo",
+   "Mono",
+   "Mono (Right)",
+   "Stereo (LR Swapped)",
+};
 
 // =============================================================
 // Feature definitions
@@ -394,75 +430,90 @@ static const char *pal_odd_names[] = {
 
 
 static param_t features[] = {
-   {        F_AUTO_SWITCH,       "Auto Switch",       "auto_switch", 0, NUM_AUTOSWITCHES - 1, 1 },
-   {         F_RESOLUTION,        "Resolution",        "resolution", 0,                    0, 1 },
-   {            F_REFRESH,           "Refresh",           "refresh", 0,      NUM_REFRESH - 1, 1 },
-   {          F_HDMI_AUTO,  "HDMI Mode Detect",         "hdmi_auto", 0,                    1, 1 },
-   {          F_HDMI_MODE,  "HDMI Manual Mode",         "hdmi_mode", 0,        NUM_HDMIS - 1, 1 },
-   {  F_HDMI_MODE_STANDBY, "HDMI Grey Standby",      "hdmi_standby", 0,                    1, 1 },
-   {            F_SCALING,           "Scaling",           "scaling", 0,      NUM_SCALING - 1, 1 },
-   {            F_PROFILE,           "Profile",           "profile", 0,                    0, 1 },
-   {       F_SAVED_CONFIG,      "Saved Config",      "saved_config", 0,                    4, 1 },
-   {        F_SUB_PROFILE,       "Sub-Profile",        "subprofile", 0,                    0, 1 },
-   {            F_PALETTE,           "Palette",           "palette", 0,                    0, 1 },
-   {    F_PALETTE_CONTROL,    "Palette Control",   "palette_control", 0,     NUM_CONTROLS - 1, 1 },
-   {        F_NTSC_COLOUR,    "Artifact Colour",       "ntsc_colour", 0,                    1, 1 },
-   {         F_NTSC_PHASE,         "NTSC Phase",        "ntsc_phase", 0,                    3, 1 },
-   {          F_NTSC_TYPE,          "NTSC Type",         "ntsc_type", 0,     NUM_NTSCTYPE - 1, 1 },
-   {       F_NTSC_QUALITY,       "NTSC Quality",      "ntsc_quality", 0,       NUM_FRINGE - 1, 1 },
-   {      F_PAL_ODD_LEVEL,       "PAL Odd Level",     "pal_oddlevel", -180,             180, 1 },
-   {       F_PAL_ODD_LINE,       "PAL Odd Line",       "pal_oddline", 0,      NUM_PAL_ODD - 1, 1 },
-   {               F_TINT,               "Tint",              "tint",-60,                  60, 1 },
-   {                F_SAT,         "Saturation",        "saturation", 0,                  200, 1 },
-   {                F_CONT,           "Contrast",          "contrast", 0,                  200, 1 },
-   {              F_BRIGHT,         "Brightness",        "brightness", 0,                  200, 1 },
-   {               F_GAMMA,              "Gamma",             "gamma", 10,                 300, 1 },
-   {          F_TIMING_SET,         "Timing Set",        "timing_set", 0,                    1, 1 },
-   {   F_MODE7_DEINTERLACE,"Teletext Deinterlace","teletext_deinterlace", 0, NUM_M7DEINTERLACES - 1, 1 },
-   {  F_NORMAL_DEINTERLACE, "Normal Deinterlace",   "normal_deinterlace", 0,   NUM_DEINTERLACES - 1, 1 },
-   {       F_MODE7_SCALING,  "Teletext Scaling",  "teletext_scaling", 0,    NUM_ESCALINGS - 1, 1 },
-   {      F_NORMAL_SCALING,    "Normal Scaling",    "normal_scaling", 0,    NUM_ESCALINGS - 1, 1 },
-   {          F_DROP_FRAME,"Drop Frame (25/30Hz)",      "drop_frame", 0,                    1, 1 },
-   {               F_FFOSD,     "FFOSD Overlay",     "ffosd_overlay", 0,                    1, 1 },
-   {         F_SWAP_ASPECT,"Swap Aspect 625<>525",     "swap_aspect", 0,                    1, 1 },
-   {       F_OUTPUT_COLOUR,     "Output Colour",     "output_colour", 0,      NUM_COLOURS - 1, 1 },
-   {       F_OUTPUT_INVERT,     "Output Invert",     "output_invert", 0,       NUM_INVERT - 1, 1 },
-   {           F_SCANLINES,         "Scanlines",         "scanlines", 0,                    1, 1 },
-   {      F_SCANLINE_LEVEL,    "Scanline Level",    "scanline_level", 0,                   14, 1 },
-   {         F_CROP_BORDER,"Crop Border (Zoom)",       "crop_border", 0,     NUM_OVERSCAN - 1, 1 },
-   {      F_SCREENCAP_SIZE,    "ScreenCap Size",    "screencap_size", 0,    NUM_SCREENCAP - 1, 1 },
-   {           F_FONT_SIZE,         "Font Size",         "font_size", 0,     NUM_FONTSIZE - 1, 1 },
-   {       F_BORDER_COLOUR,     "Border Colour",     "border_colour", 0,                  255, 1 },
-   {     F_VSYNC_INDICATOR,  "V Sync Indicator",   "vsync_indicator", 0,                    1, 1 },
-   {        F_GENLOCK_MODE,       "Genlock Mode",     "genlock_mode", 0,         NUM_HDMI - 1, 1 },
-   {        F_GENLOCK_LINE,      "Genlock Line",      "genlock_line",35,                  312, 1 },
-   {       F_GENLOCK_SPEED,     "Genlock Speed",     "genlock_speed", 0,NUM_GENLOCK_SPEED - 1, 1 },
-   {      F_GENLOCK_ADJUST,    "Genlock Adjust",    "genlock_adjust", 0,NUM_GENLOCK_ADJUST - 1, 1 },
+   {        F_AUTO_SWITCH,       "Auto Switch",       "auto_switch", 0, NUM_AUTOSWITCHES - 1, 1, 1 },
+   {         F_RESOLUTION,        "Resolution",        "resolution", 0,                    0, 1, 0 },
+   {            F_REFRESH,           "Refresh",           "refresh", 0,      NUM_REFRESH - 1, 1, 0 },
+   {          F_HDMI_AUTO,  "HDMI Mode Detect",         "hdmi_auto", 0,    NUM_HDMI_AUTO - 1, 1, 0 },
+   {          F_HDMI_MODE,  "HDMI Manual Mode",         "hdmi_mode", 0,        NUM_HDMIS - 1, 1, 0 },
+   {  F_HDMI_MODE_STANDBY, "HDMI Grey Standby",      "hdmi_standby", 0,                    1, 1, 1 },
+   {            F_SCALING,           "Scaling",           "scaling", 0,      NUM_SCALING - 1, 1, 0 },
+   {            F_PROFILE,           "Profile",           "profile", 0,                    0, 1, 0 },
+   {       F_SAVED_CONFIG,      "Saved Config",      "saved_config", 0,                    4, 1, 0 },
+   {        F_SUB_PROFILE,       "Sub-Profile",        "subprofile", 0,                    0, 1, 0},
+   {            F_PALETTE,           "Palette",           "palette", 0,                    0, 1, 1 },
+   {    F_PALETTE_CONTROL,    "Palette Control",   "palette_control", 0,     NUM_CONTROLS - 1, 1, 1 },
+   {        F_NTSC_COLOUR,    "Artifact Colour",       "ntsc_colour", 0,                    1, 1, 1 },
+   {         F_NTSC_PHASE,         "NTSC Phase",        "ntsc_phase", 0,                    3, 1, 1 },
+   {          F_NTSC_TYPE,          "NTSC Type",         "ntsc_type", 0,     NUM_NTSCTYPE - 1, 1, 1 },
+   {       F_NTSC_QUALITY,       "NTSC Quality",      "ntsc_quality", 0,       NUM_FRINGE - 1, 1, 1 },
+   {      F_PAL_ODD_LEVEL,       "PAL Odd Level",     "pal_oddlevel", -180,             180, 1, 1 },
+   {       F_PAL_ODD_LINE,       "PAL Odd Line",       "pal_oddline", 0,      NUM_PAL_ODD - 1, 1, 1 },
+   {               F_TINT,               "Tint",              "tint",-60,                  60, 1, 1 },
+   {                F_SAT,         "Saturation",        "saturation", 0,                  200, 1, 1 },
+   {                F_CONT,           "Contrast",          "contrast", 0,                  200, 1, 1 },
+   {              F_BRIGHT,         "Brightness",        "brightness", 0,                  200, 1, 1 },
+   {               F_GAMMA,              "Gamma",             "gamma", 10,                 300, 1, 1 },
+   {          F_TIMING_SET,         "Timing Set",        "timing_set", 0,                    1, 1, 1 },
+   {   F_MODE7_DEINTERLACE,"Teletext Deinterlace","teletext_deinterlace", 0, NUM_M7DEINTERLACES - 1, 1, 1 },
+   {  F_NORMAL_DEINTERLACE, "Normal Deinterlace",   "normal_deinterlace", 0,   NUM_DEINTERLACES - 1, 1, 1 },
+   {       F_MODE7_SCALING,  "Teletext Scaling",  "teletext_scaling", 0,    NUM_ESCALINGS - 1, 1, 1 },
+   {      F_NORMAL_SCALING,    "Normal Scaling",    "normal_scaling", 0,    NUM_ESCALINGS - 1, 1, 1 },
+   {          F_DROP_FRAME,"Drop Frame (25/30Hz)",      "drop_frame", 0,                    1, 1, 1 },
+   {               F_FFOSD,     "FFOSD Overlay",     "ffosd_overlay", 0,                    1, 1, 1 },
+   {         F_SWAP_ASPECT,"Swap Aspect 625<>525",     "swap_aspect", 0,                    1, 1, 1 },
+   {       F_OUTPUT_COLOUR,     "Output Colour",     "output_colour", 0,      NUM_COLOURS - 1, 1, 1 },
+   {       F_OUTPUT_INVERT,     "Output Invert",     "output_invert", 0,       NUM_INVERT - 1, 1, 1 },
+   {        F_MONO_PALETTE,      "Mono Palette",      "mono_palette", 0,     NUM_MONO_PAL - 1, 1, 1 },
+   {           F_SCANLINES,         "Scanlines",         "scanlines", 0,                    1, 1, 1 },
+   {      F_SCANLINE_LEVEL,    "Scanline Level",    "scanline_level", 0,                   14, 1, 1 },
+   {         F_CROP_BORDER,"Crop Border (Zoom)",       "crop_border", 0,     NUM_OVERSCAN - 1, 1, 1 },
+   {      F_SCREENCAP_SIZE,    "ScreenCap Size",    "screencap_size", 0,    NUM_SCREENCAP - 1, 1, 1 },
+   {           F_FONT_SIZE,         "Font Size",         "font_size", 0,     NUM_FONTSIZE - 1, 1, 1 },
+   {       F_BORDER_COLOUR,     "Border Colour",     "border_colour", 0,                  255, 1, 1 },
+   {     F_VSYNC_INDICATOR, "Vsync Marker Line",   "vsync_indicator", 0,                    1, 1, 1 },
+   {        F_GENLOCK_MODE,      "Genlock Mode",      "genlock_mode", 0,         NUM_HDMI - 1, 1, 1 },
+   {        F_GENLOCK_LINE,      "Genlock Line",      "genlock_line",35,                  312, 1, 1 },
+   {       F_GENLOCK_SPEED,     "Genlock Speed",     "genlock_speed", 0,NUM_GENLOCK_SPEED - 1, 1, 1 },
+   {      F_GENLOCK_ADJUST,    "Genlock Adjust",    "genlock_adjust", 0,NUM_GENLOCK_ADJUST - 1, 1, 1 },
 #ifdef MULTI_BUFFER
-   {         F_NUM_BUFFERS,       "Num Buffers",       "num_buffers", 0,                    3, 1 },
+   {         F_NUM_BUFFERS,       "Num Buffers",       "num_buffers", 0,                    3, 1, 1 },
 #endif
-   {     F_RETURN_POSITION,   "Return Position",            "return", 0,                    1, 1 },
-   {               F_DEBUG,             "Debug",             "debug", 0,                    1, 1 },
-   {      F_BUTTON_REVERSE,    "Button Reverse",    "button_reverse", 0,                    1, 1 },
+   {     F_RETURN_POSITION,   "Return Position",            "return", 0,                    1, 1, 1 },
+   {               F_DEBUG,             "Debug",             "debug", 0,                    1, 1, 1 },
+   {      F_BUTTON_REVERSE,    "Button Reverse",    "button_reverse", 0,                    1, 1, 0 },
 
-   {       F_OVERCLOCK_CPU,     "Overclock CPU",     "overclock_cpu", 0,                  200, 1 },
-   {      F_OVERCLOCK_CORE,    "Overclock Core",    "overclock_core", 0,                  200, 1 },
-   {     F_OVERCLOCK_SDRAM,   "Overclock SDRAM",   "overclock_sdram", 0,                  200, 1 },
-   {     F_POWERUP_MESSAGE,   "Powerup Message",   "powerup_message", 0,                    1, 1 },
+   {       F_OVERCLOCK_CPU,     "Overclock CPU",     "overclock_cpu", 0,                  200, 1, 1 },
+   {      F_OVERCLOCK_CORE,    "Overclock Core",    "overclock_core", 0,                  200, 1, 1 },
+   {     F_OVERCLOCK_SDRAM,   "Overclock SDRAM",   "overclock_sdram", 0,                  200, 1, 1 },
+   {     F_POWERUP_MESSAGE,   "Powerup Message",   "powerup_message", 0,                    1, 1, 1 },
 
-   {    F_YUV_PIXEL_DOUBLE,  "YUV Pixel Double",  "yuv_pixel_double", 0,                    1, 1 },
-   {      F_INTEGER_ASPECT,    "Integer Aspect",    "integer_aspect", 0,                    1, 1 },
+   {    F_YUV_PIXEL_DOUBLE,  "YUV Pixel Double",  "yuv_pixel_double", 0,                    1, 1, 1 },
+   {      F_INTEGER_ASPECT,"Integer Aspect Ratio",    "integer_aspect", 0, NUM_INTEGER_ASPECT-1, 1, 1 },
+   {     F_INTEGER_SCALING,"16:9 Integer Scaling", "integer_scaling", 0, NUM_INTEGER_SCALING-1, 1, 1 },
 
-   {         F_PROFILE_NUM,"Custom Profile Num",    "profile_number", 0,                  9, 1 },
-   {             F_H_WIDTH,       "Pixel Width",       "pixel_width", 120,               1920, 8 },
-   {            F_V_HEIGHT,      "Pixel Height",      "pixel_height", 120,               1200, 2 },
-   {               F_CLOCK,   "Clock Frequency",   "pixel_frequency", 1000000,    64000000, 1000 },
-   {            F_LINE_LEN,       "Line Length", "pixel_line_length",       100,    5000,    1 },
-   {            F_H_OFFSET,          "H Offset",    "pixel_h_offset", -256,               256, 4 },
-   {            F_V_OFFSET,          "V Offset",    "pixel_v_offset", -256,               256, 1 },
+   {         F_PROFILE_NUM,"Custom Profile Num",    "profile_number", 0,                  9, 1, 0 },
+   {             F_H_WIDTH,       "Pixel Width",       "pixel_width", 120,               1920, 8, 0 },
+   {            F_V_HEIGHT,      "Pixel Height",      "pixel_height", 120,               1200, 2, 0 },
+   {               F_CLOCK,   "Clock Frequency",   "pixel_frequency", 1000000,    64000000, 1000, 0 },
+   {            F_LINE_LEN,       "Line Length", "pixel_line_length",       100,    5000,    1, 0 },
+   {            F_H_OFFSET,          "H Offset",    "pixel_h_offset", -256,               256, 4, 0 },
+   {            F_V_OFFSET,          "V Offset",    "pixel_v_offset", -256,               256, 1, 0 },
+   {        F_BORDER_WIDTH,      "Border Width",      "border_width", 0,               512, 8, 0 },
+   {       F_BORDER_HEIGHT,     "Border Height",     "border_height", 0,               256, 2, 0 },
+   {                F_WAVS,     "Test WAV File",          "wav_file", 0,                 0, 1, 0 },
 
-   {            F_FRONTEND,         "Interface",         "interface", 0,    NUM_FRONTENDS - 1, 1 },
-   {                -1,                NULL,                NULL, 0,                    0, 0 }
+   {           F_AUDIO_CAP,     "Audio Capture",     "audio_capture", 0,                 1, 1, 1 },
+   {          F_AUDIO_MODE,        "Audio Mode",        "audio_mode", 0,                 3, 1, 1 },
+   {                 F_DMA,      "Capture Type",      "capture_type", 0,                 1, 1, 1 },
+   {           F_DMA_DELAY,      "DMA Delay ms",         "dma_delay", 3,               500, 1, 1 },
+   {          F_CLOCK_SYNC,        "Clock Sync",        "clock_sync", 0,                 3, 1, 1 },
+   {            F_OPTIMISE,  "Optimise Profile",          "optimise", 0,                 1, 1, 1 },
+   {          F_LIVE_DEBUG,        "Debug Info",        "debug_info", 0,                 1, 1, 1 },
+   {          F_DEBUG_MENU,  "Audio Debug Menu",   "debug_info_menu", 0,                 1, 1, 1 },
+
+
+   {            F_FRONTEND,         "Interface",         "interface", 0,    NUM_FRONTENDS - 1, 1, 0 },
+   {                -1,                NULL,                NULL, 0,                    0, 0, 0 }
 };
 
 // =============================================================
@@ -546,6 +597,11 @@ static void info_save_log(int line);
 static void info_credits(int line);
 static void info_reboot(int line);
 
+static void stop_playing_audio(int line);
+static void audio_tone(int line);
+static void audio_wav(int line);
+static void audio_all_wavs(int line);
+
 static void info_test_50hz(int line);
 static void rebuild_geometry_menu(menu_t *menu);
 static void rebuild_sampling_menu(menu_t *menu);
@@ -574,7 +630,6 @@ static info_menu_item_t save_log_ref            = { I_INFO, "Save Log & EDID",  
 static info_menu_item_t credits_ref             = { I_INFO, "Credits",              info_credits};
 static info_menu_item_t reboot_ref              = { I_INFO, "Reboot",               info_reboot};
 
-
 static info_menu_item_t analyse_timing_ref      = { I_INFO, "Analyse Timing",    analyse_timing};
 
 static back_menu_item_t back_ref                     = { I_BACK, "Return"};
@@ -585,6 +640,11 @@ static action_menu_item_t cal_sampling_no_save_ref   = { I_CALIBRATE_NO_SAVE, "A
 static action_menu_item_t save_custom_profile_ref    = { I_SAVE_CUSTOM, "Save Custom Profile"};
 static action_menu_item_t delete_custom_profile_ref  = { I_DELETE_CUSTOM, "Delete Custom Profile"};
 static info_menu_item_t test_50hz_ref                = { I_TEST, "Test Monitor for 50Hz Support",  info_test_50hz};
+
+static info_menu_item_t stop_playing_audio_ref       = { I_INFO, "Stop Playing Audio", stop_playing_audio};
+static info_menu_item_t audio_tone_ref               = { I_INFO, "Play Test Tone", audio_tone};
+static info_menu_item_t audio_wav_ref                = { I_INFO, "Play Test WAV", audio_wav};
+static info_menu_item_t audio_all_wavs_ref           = { I_INFO, "Play All Test WAVs", audio_all_wavs};
 
 static menu_t update_cpld_menu = {
    "Update CPLD Menu",
@@ -742,6 +802,7 @@ static param_menu_item_t scanlines_ref       = { I_FEATURE, &features[F_SCANLINE
 static param_menu_item_t scanlinesint_ref    = { I_FEATURE, &features[F_SCANLINE_LEVEL]   };
 static param_menu_item_t colour_ref          = { I_FEATURE, &features[F_OUTPUT_COLOUR]         };
 static param_menu_item_t invert_ref          = { I_FEATURE, &features[F_OUTPUT_INVERT]         };
+static param_menu_item_t mono_palette_ref    = { I_FEATURE, &features[F_MONO_PALETTE]         };
 static param_menu_item_t fontsize_ref        = { I_FEATURE, &features[F_FONT_SIZE]       };
 static param_menu_item_t vsync_ref           = { I_FEATURE, &features[F_VSYNC_INDICATOR]          };
 static param_menu_item_t genlock_mode_ref    = { I_FEATURE, &features[F_GENLOCK_MODE]      };
@@ -761,6 +822,7 @@ static param_menu_item_t oclock_sdram_ref    = { I_FEATURE, &features[F_OVERCLOC
 static param_menu_item_t res_status_ref      = { I_FEATURE, &features[F_POWERUP_MESSAGE]        };
 static param_menu_item_t yuv_pixel_ref       = { I_FEATURE, &features[F_YUV_PIXEL_DOUBLE]      };
 static param_menu_item_t aspect_ref          = { I_FEATURE, &features[F_INTEGER_ASPECT]         };
+static param_menu_item_t integer16_9_ref     = { I_FEATURE, &features[F_INTEGER_SCALING]         };
 
 static param_menu_item_t profile_num_ref     = { I_FEATURE, &features[F_PROFILE_NUM]   };
 static param_menu_item_t h_width_ref         = { I_FEATURE, &features[F_H_WIDTH]       };
@@ -769,13 +831,25 @@ static param_menu_item_t clock_ref           = { I_FEATURE, &features[F_CLOCK]  
 static param_menu_item_t line_len_ref        = { I_FEATURE, &features[F_LINE_LEN]      };
 static param_menu_item_t h_offset_ref        = { I_FEATURE, &features[F_H_OFFSET]      };
 static param_menu_item_t v_offset_ref        = { I_FEATURE, &features[F_V_OFFSET]      };
+static param_menu_item_t border_width_ref    = { I_FEATURE, &features[F_BORDER_WIDTH]       };
+static param_menu_item_t border_height_ref   = { I_FEATURE, &features[F_BORDER_HEIGHT]      };
+
+static param_menu_item_t wavs_ref            = { I_FEATURE, &features[F_WAVS]          };
+static param_menu_item_t audio_cap_ref       = { I_FEATURE, &features[F_AUDIO_CAP]          };
+static param_menu_item_t audio_mode_ref      = { I_FEATURE, &features[F_AUDIO_MODE]         };
+static param_menu_item_t dma_ref             = { I_FEATURE, &features[F_DMA]          };
+static param_menu_item_t dma_delay_ref       = { I_FEATURE, &features[F_DMA_DELAY]          };
+static param_menu_item_t clock_sync_ref      = { I_FEATURE, &features[F_CLOCK_SYNC]          };
+static param_menu_item_t optimise_ref        = { I_FEATURE, &features[F_OPTIMISE]          };
+static param_menu_item_t live_debug_ref      = { I_FEATURE, &features[F_LIVE_DEBUG]          };
+//static param_menu_item_t debug_menu_ref      = { I_FEATURE, &features[F_DEBUG_MENU]          };
 
 #ifndef HIDE_INTERFACE_SETTING
 static param_menu_item_t frontend_ref        = { I_FEATURE, &features[F_FRONTEND]       };
 #endif
 
 static menu_t custom_profile_menu = {
-   "Create Custom Profile",
+   "Create Custom Profile Menu",
    NULL,
    {
       (base_menu_item_t *) &back_ref,
@@ -786,6 +860,8 @@ static menu_t custom_profile_menu = {
       (base_menu_item_t *) &line_len_ref,
       (base_menu_item_t *) &h_offset_ref,
       (base_menu_item_t *) &v_offset_ref,
+      (base_menu_item_t *) &border_width_ref,
+      (base_menu_item_t *) &border_height_ref,
       (base_menu_item_t *) &cal_sampling_no_save_ref,
       //(base_menu_item_t *) &palette_ref,
       (base_menu_item_t *) &profile_num_ref,
@@ -797,8 +873,30 @@ static menu_t custom_profile_menu = {
    }
 };
 
+static menu_t audio_test_menu = {
+   "HDMI Audio Menu",
+   NULL,
+   {
+      (base_menu_item_t *) &back_ref,
+      (base_menu_item_t *) &audio_cap_ref,
+      (base_menu_item_t *) &audio_mode_ref,
+      (base_menu_item_t *) &dma_ref,
+      (base_menu_item_t *) &dma_delay_ref,
+      (base_menu_item_t *) &clock_sync_ref,
+      (base_menu_item_t *) &optimise_ref,
+      (base_menu_item_t *) &wavs_ref,
+      (base_menu_item_t *) &audio_wav_ref,
+      (base_menu_item_t *) &audio_all_wavs_ref,
+      (base_menu_item_t *) &audio_tone_ref,
+      (base_menu_item_t *) &stop_playing_audio_ref,
+      (base_menu_item_t *) &live_debug_ref,
+      NULL
+   }
+};
+
 static child_menu_item_t update_cpld_menu_ref  = { I_MENU, &update_cpld_menu };
 static child_menu_item_t custom_profile_ref = { I_CREATE, &custom_profile_menu };
+static child_menu_item_t audio_test_ref = { I_MENU, &audio_test_menu };
 
 static menu_t info_menu = {
    "Info & Help Menu",
@@ -839,6 +937,7 @@ static menu_t palette_menu = {
       (base_menu_item_t *) &colour_ref,
       (base_menu_item_t *) &invert_ref,
       (base_menu_item_t *) &border_ref,
+      (base_menu_item_t *) &mono_palette_ref,
       (base_menu_item_t *) &bright_ref,
       (base_menu_item_t *) &cont_ref,
       (base_menu_item_t *) &gamma_ref,
@@ -872,6 +971,7 @@ static menu_t preferences_menu = {
       (base_menu_item_t *) &capscale_ref,
       (base_menu_item_t *) &yuv_pixel_ref,
       (base_menu_item_t *) &aspect_ref,
+      (base_menu_item_t *) &integer16_9_ref,
       (base_menu_item_t *) &res_status_ref,
       NULL
    }
@@ -1114,7 +1214,7 @@ static uint32_t normal_size_map8_16bpp[0x1000 * 4];
 static char message[MAX_STRING_SIZE];
 
 // Temporary filename for assembling OSD lines
-static char filename[MAX_STRING_SIZE * 5];
+static char filename[MAX_STRING_SIZE * 10];
 
 static char selected_manufacturer[MAX_STRING_SIZE];
 
@@ -1170,6 +1270,7 @@ static char manufacturer_names[MAX_PROFILES][MAX_PROFILE_WIDTH];
 static char profile_names[MAX_PROFILES][MAX_PROFILE_WIDTH];
 static char sub_profile_names[MAX_SUB_PROFILES][MAX_PROFILE_WIDTH];
 static char resolution_names[MAX_NAMES][MAX_NAMES_WIDTH];
+static char wav_names[MAX_NAMES][MAX_NAMES_WIDTH];
 static char favourite_names[MAX_FAVOURITES + 1][MAX_PROFILE_WIDTH];
 static char current_cpld_prefix[MAX_PROFILE_WIDTH];
 static char BBC_cpld_prefix[MAX_PROFILE_WIDTH];
@@ -1179,6 +1280,7 @@ static int cpld_prefix_length = 0;
 
 static uint32_t palette_data[256];
 static uint32_t osd_palette_data[256];
+static uint32_t lastpalette[256];
 //static unsigned char equivalence[256];
 
 static char palette_names[MAX_NAMES][MAX_NAMES_WIDTH];
@@ -1228,6 +1330,7 @@ void set_menu_table() {
       main_menu.items[index++] = (base_menu_item_t *) &settings_menu_ref;
       main_menu.items[index++] = (base_menu_item_t *) &geometry_menu_ref;
       main_menu.items[index++] = (base_menu_item_t *) &sampling_menu_ref;
+      main_menu.items[index++] = (base_menu_item_t *) &audio_test_ref;
       main_menu.items[index++] = (base_menu_item_t *) &custom_profile_ref,
       main_menu.items[index++] = (base_menu_item_t *) &save_ref;
       main_menu.items[index++] = (base_menu_item_t *) &restore_ref;
@@ -1244,8 +1347,10 @@ void set_menu_table() {
       main_menu.items[index++] = (base_menu_item_t *) &manufacturer_menu_ref;
       if (single_button_mode) main_menu.items[index++] = (base_menu_item_t *) &direction_ref;
       main_menu.items[index++] = NULL;
-      if (!any_DAC_detected()) {
+      if (!any_DAC_detected() && strstr(profile_names[get_parameter(F_PROFILE)], "_Test") == NULL) {
           features[F_PALETTE_CONTROL].max = PALETTECONTROL_NTSCARTIFACT_BW_AUTO;
+      } else {
+          features[F_PALETTE_CONTROL].max = NUM_CONTROLS - 1;
       }
       switch (_get_hardware_id()) {
         case 4:                                  //pi 4
@@ -1276,6 +1381,20 @@ void set_menu_table() {
           }
           break;
       }
+
+
+      index = 0;
+      do {
+          if (audio_test_menu.items[index] == NULL || audio_test_menu.items[index] == (base_menu_item_t *) &live_debug_ref) {
+              if (get_parameter(F_DEBUG_MENU)) {
+                 audio_test_menu.items[index] = (base_menu_item_t *) &live_debug_ref;
+              } else {
+                 audio_test_menu.items[index] = NULL;
+              }
+              break;
+          }
+      }  while (audio_test_menu.items[index++] != NULL);
+
 }
 
 static void cycle_menu(menu_t *menu) {
@@ -1375,17 +1494,20 @@ static void autoset_geometry() {
     geometry_set_value(FB_SIZEX2, fbsize_x2);
     geometry_set_value(LINES_FRAME, get_lines_per_vsync(0));
 
+/*
     int max_h_width = (((geometry_get_value(LINE_LEN) * 75 / 100 / lumacode_multiplier()) + 4) >> 3) << 3;
     if (max_h_width < geometry_get_value(MIN_H_WIDTH)) {
         max_h_width = geometry_get_value(MIN_H_WIDTH);
     }
-    geometry_set_value(MAX_H_WIDTH, max_h_width);
-
+*/
+    geometry_set_value(MAX_H_WIDTH, geometry_get_value(MIN_H_WIDTH) + get_parameter(F_BORDER_WIDTH));
+/*
     int max_v_height = (((geometry_get_value(LINES_FRAME) * 90 / 100) + 1) >> 1) << 1;
     if (max_v_height < geometry_get_value(MIN_V_HEIGHT)) {
         max_v_height = geometry_get_value(MIN_V_HEIGHT);
     }
-    geometry_set_value(MAX_V_HEIGHT, max_v_height);
+*/
+    geometry_set_value(MAX_V_HEIGHT, geometry_get_value(MIN_V_HEIGHT) + get_parameter(F_BORDER_HEIGHT));
 
     int h_offset = ((((geometry_get_value(LINE_LEN) / lumacode_multiplier() - geometry_get_value(MIN_H_WIDTH)) / 2) + 2) >> 2) << 2;
     geometry_set_value(H_OFFSET, h_offset - get_parameter(F_H_OFFSET));
@@ -1395,11 +1517,11 @@ static void autoset_geometry() {
 }
 
 
-static int get_feature(int num) {
+int get_feature(int num) {
     return get_parameter(num);
 }
 
-static void set_feature(int num, int value) {
+void set_feature(int num, int value) {
    if (value < features[num].min) {
       value = features[num].min;
    }
@@ -1413,11 +1535,9 @@ static void set_feature(int num, int value) {
       break;
 
    case F_H_OFFSET:
-      set_parameter(num, value);
-      autoset_geometry();
-      break;
-
    case F_V_OFFSET:
+   case F_BORDER_WIDTH:
+   case F_BORDER_HEIGHT:
       set_parameter(num, value);
       autoset_geometry() ;
       break;
@@ -1497,6 +1617,19 @@ static void set_feature(int num, int value) {
           value = 0;
       }
       set_parameter(num, value);
+      int hardware = get_audio_hardware_type();
+      if (hardware != AUDIO_NO_HARDWARE && get_parameter(F_AUDIO_CAP) && get_parameter(F_OPTIMISE)) {
+          if (value > 0) {    //if already overclocking give a 30 Mhz boost because things will be marginal
+              value += 30;
+          }
+          if ((hardware & AUDIO_1GPIO) && (hardware & AUDIO_48KHZ)) {
+             if (value < 50) {
+                value = 50;  //if 48Khz 1 GPIO mode give a 50Mhz boost even if not overclocking
+             } else {
+                value += 20; //if already greater than 50Mhz then give another 20Mhz boost
+             }
+          }
+      }
 #ifdef RPI4
       if (value > 100) {  //pi 4 core is already 500 Mhz (all others 400Mhz) so don't overclock unless overclock >100Mhz
           set_clock_rate_core((core_clock + value - 100) * 1000000);
@@ -1555,15 +1688,16 @@ static void set_feature(int num, int value) {
       int hidden = (value < PALETTECONTROL_NTSCARTIFACT_CGA);
       features[F_NTSC_COLOUR].hidden = hidden;
       features[F_NTSC_PHASE].hidden = hidden;
-      osd_update_palette();
+      osd_update_palette(0);
       break;
    case F_NTSC_COLOUR:
    case F_OUTPUT_COLOUR:
    case F_OUTPUT_INVERT:
+   case F_MONO_PALETTE:
    case F_PAL_ODD_LEVEL:
    case F_PAL_ODD_LINE:
       set_parameter(num, value);
-      osd_update_palette();
+      osd_update_palette(0);
       break;
    case F_VSYNC_INDICATOR:
       set_parameter(num, value);
@@ -1571,12 +1705,40 @@ static void set_feature(int num, int value) {
       break;
    case F_DEBUG:
       set_parameter(num, value);
-      osd_update_palette();
+      osd_update_palette(0);
       break;
    case F_AUTO_SWITCH:
       set_parameter(num, value);
       set_menu_table();
       osd_refresh();
+      break;
+
+   case F_AUDIO_CAP:
+      set_parameter(num, value);
+      if (get_system_stable()) {
+          set_feature(F_OVERCLOCK_CORE, get_feature(F_OVERCLOCK_CORE));
+          set_audio_capture(value);
+      }
+      break;
+   case F_AUDIO_MODE:
+      set_parameter(num, value);
+      set_feature(F_AUDIO_CAP, get_feature(F_AUDIO_CAP));
+      break;
+   case F_DMA:
+      set_parameter(num, value);
+      set_feature(F_AUDIO_CAP, get_feature(F_AUDIO_CAP));
+      break;
+   case F_DMA_DELAY:
+      set_parameter(num, value);
+      set_feature(F_AUDIO_CAP, get_feature(F_AUDIO_CAP));
+      break;
+   case F_CLOCK_SYNC:
+      set_parameter(num, value);
+      set_feature(F_AUDIO_CAP, get_feature(F_AUDIO_CAP));
+      break;
+   case F_OPTIMISE:
+      set_parameter(num, value);
+      set_feature(F_AUDIO_CAP, get_feature(F_AUDIO_CAP));
       break;
    }
 }
@@ -1584,6 +1746,8 @@ static void set_feature(int num, int value) {
 static void analyse_timing(int line) {
     set_parameter(F_H_OFFSET, 0);
     set_parameter(F_V_OFFSET, 0);
+    set_parameter(F_BORDER_WIDTH, 0);
+    set_parameter(F_BORDER_HEIGHT, 0);
     geometry_set_value(VSYNC_TYPE, 0);
     geometry_set_value(VIDEO_TYPE, 0);
     set_feature(F_H_WIDTH, get_parameter(F_H_WIDTH));
@@ -1591,7 +1755,7 @@ static void analyse_timing(int line) {
     line++;
     osd_set(line++, 0, "Geometry parameters have been set based on");
     osd_set(line++, 0, "current video source and menu settings.");
-    osd_set(line++, 0, "H & V Offsets have been reset to 0.");
+    osd_set(line++, 0, "H/V Offsets & Borders have been reset to 0.");
 }
 
 // Wrapper to extract the name of a menu item
@@ -1690,6 +1854,8 @@ static const char *get_param_string(param_menu_item_t *param_item) {
          return sub_profile_names[value];
       case F_RESOLUTION:
          return resolution_names[value];
+      case F_WAVS:
+         return wav_names[value];
       case F_REFRESH:
          return refresh_names[value];
       case F_HDMI_AUTO:
@@ -1706,6 +1872,8 @@ static const char *get_param_string(param_menu_item_t *param_item) {
          return colour_names[value];
       case F_OUTPUT_INVERT:
          return invert_names[value];
+      case F_MONO_PALETTE:
+         return mono_palette_names[value];
       case F_FONT_SIZE:
          return fontsize_names[value];
       case F_PALETTE:
@@ -1746,7 +1914,16 @@ static const char *get_param_string(param_menu_item_t *param_item) {
       case F_TIMING_SET:
          return alt_profile_names[value];
       case F_INTEGER_ASPECT:
-         return integer_names[value];
+         return integer_aspect_names[value];
+      case F_INTEGER_SCALING:
+         return integer_scaling_names[value];
+      case F_AUDIO_MODE:
+         return audio_mode_names[value];
+      case F_DMA:
+         return dma_names[value];
+      case F_CLOCK_SYNC:
+         return clock_sync_names[value];
+
       }
    } else if (type == I_GEOMETRY) {
       const char *value_str = geometry_get_value_string(param->key);
@@ -1768,10 +1945,23 @@ static const char *get_param_string(param_menu_item_t *param_item) {
 
 static volatile uint32_t *gpioreg;
 
+char* get_audio_hardware_string() {
+    static char msg[MAX_STRING_SIZE];
+    int hardware = get_audio_hardware_type();
+    if (hardware == AUDIO_NO_HARDWARE) {
+        sprintf(msg, "No Capture Hardware");
+    } else {
+        sprintf(msg, "%dKhz Capture (%d GPIO-%c%c%c", hardware & AUDIO_48KHZ ? 48:24, hardware & AUDIO_1GPIO ? 1:2, hardware & AUDIO_PINS ? 'F':'L', hardware & AUDIO_1GPIO ? ')': (hardware & AUDIO_PINS ? 'L':'F'), hardware & AUDIO_1GPIO ? ' ':')' );
+    }
+    return msg;
+}
+
 void osd_display_interface(int line) {
     gpioreg = (volatile uint32_t *)(_get_peripheral_base() + 0x101000UL);
     char osdline[256];
     sprintf(osdline, "Interface: %s", get_interface_name());
+    osd_set(line++, 0, osdline);
+    sprintf(osdline, "Audio: %s", get_audio_hardware_string());
     osd_set(line++, 0, osdline);
     sprintf(osdline, "Scaling: %s", scaling_names[get_parameter(F_SCALING)]);
     osd_set(line++, 0, osdline);
@@ -1831,6 +2021,8 @@ static void info_system_summary(int line) {
            (cpld->get_version() >> VERSION_MINOR_BIT) & 0xF);
    osd_set(line++, 0, message);
    sprintf(message, "      Interface: %s", get_interface_name());
+   osd_set(line++, 0, message);
+   sprintf(message, "          Audio: %s", get_audio_hardware_string());
    osd_set(line++, 0, message);
 
    switch (_get_hardware_id()) {
@@ -2102,9 +2294,9 @@ static void info_help_custom_profile(int line) {
    osd_set(line++, 0, "If not known, adjust the line length until");
    osd_set(line++, 0, "all columns of noise have disappeared");
    osd_set(line++, 0, "or noise appears across the width of the");
-   osd_set(line++, 0, "screen. (Confirm that such noise cleans");
-   osd_set(line++, 0, "up when selecting Auto Calibration)");
-   osd_set(line++, 0, "Use H and V Offset to centre the image.");
+   osd_set(line++, 0, "screen. (Confirm that such noise cleans up");
+   osd_set(line++, 0, "with Auto Calibration). Use H/V Offsets to");
+   osd_set(line++, 0, "centre the image and set the Border size.");
    osd_set(line++, 0, "Make changes in other menus if required.");
    osd_set(line++, 0, "Run a final Auto Calibration.");
    osd_set(line++, 0, "Set custom profile number (0-9).");
@@ -2269,6 +2461,88 @@ static void info_cal_raw(int line) {
       sprintf(message, "show_cal_raw() not implemented");
       osd_set(line, 0, message);
    }
+}
+
+char * clean_underscore(char *string) {
+   for(int i = 0; i < strlen(string); i++) {
+       if (string[i] == '_') {
+           string[i] = ' ';
+       }
+   }
+   return string;
+}
+
+static int audio_msg1(int line){
+   osd_set(line++, 0, "You can use the WAV player and tone to");
+   osd_set(line++, 0, "check compatibility of audio output" );
+   osd_set(line++, 0, "with your monitor.");
+   line++;
+   osd_set(line++, 0, "Audio capture requires an addon board.");
+   osd_set(line++, 0, "See https://github.com/IanSB");
+   osd_set(line++, 0, "/RGBtoHDMI/wiki/Audio");
+
+   line++;
+   return line;
+}
+
+static int audio_msg2(int line){
+   line++;
+   osd_set(line++, 0, "You can add your own .wav files to /WAVs:");
+   osd_set(line++, 0, "48000Hz sample rate stereo only. Max 160MB");
+   line++;
+   osd_set(line++, 0, "Please report any compatibility problems");
+   osd_set(line++, 0, "if this doesn't work with your monitor.");
+   return line;
+}
+
+static void stop_playing_audio(int line) {
+   set_parameter(F_AUDIO_CAP, 0);
+   stop_all_audio();
+   line = audio_msg1(line);
+   osd_set(line++, 0, "Stopping Audio...");
+   line = audio_msg2(line);
+}
+
+static void audio_tone(int line) {
+   set_parameter(F_AUDIO_CAP, 0);
+   start_tone();
+   line = audio_msg1(line);
+   osd_set(line++, 0, "Playing test cap...");
+   line = audio_msg2(line);
+}
+
+static void audio_wav(int line) {
+   set_parameter(F_AUDIO_CAP, 0);
+   char path[MAX_STRING_SIZE];
+   char temp_buffer[MAX_STRING_SIZE * 4];
+   char *prop;
+   osd_set_clear(line - 1, 0, "Please wait, loading WAV file...");
+   start_audio(wav_names[get_parameter(F_WAVS)]);
+   sprintf(path, "Playing: %s", wav_names[get_parameter(F_WAVS)]);
+   line = audio_msg1(line);
+   osd_set(line++, 0, clean_underscore(path));
+   sprintf(path, "/WAVs/%s.txt", wav_names[get_parameter(F_WAVS)]);
+   int file_size = file_load(path, temp_buffer, MAX_STRING_SIZE * 4 - 1);
+   temp_buffer[file_size] = 0;
+   if (file_size) {
+       prop = get_prop_no_space(temp_buffer, "line1");
+       osd_set(line++, 0, prop);
+       prop = get_prop_no_space(temp_buffer, "line2");
+       osd_set(line++, 0, prop);
+   }
+   line = audio_msg2(line);
+}
+
+static void audio_all_wavs(int line) {
+   set_parameter(F_AUDIO_CAP, 0);
+   char msg[MAX_STRING_SIZE];
+   sprintf(msg, "Please wait, loading %d WAV files...", features[F_WAVS].max + 1);
+   osd_set_clear(line - 1, 0, msg);
+   start_all_audio(wav_names, features[F_WAVS].max + 1);
+   sprintf(msg, "Playing %d WAVs", features[F_WAVS].max + 1);
+   line = audio_msg1(line);
+   osd_set(line++, 0, msg);
+   line = audio_msg2(line);
 }
 
 static void rebuild_menu(menu_t *menu, item_type_t type, param_t *param_ptr) {
@@ -3093,7 +3367,58 @@ int max_palette_count;
                     max_palette_count = 16;
                     break;
 
-                 case PALETTE_LASER:
+
+                 case PALETTE_XRGB:  //ntsc
+                    phase_shift = 0.0f;
+                    switch (i & 0x17) {
+                       case 0x00:
+                          Y=0     ; U=0     ; V=0     ; break; //Black
+                       case 0x01:
+                          Y=0.25  ; U=0     ; V=0.5   ; phase_shift = 6.0f; break; //Magenta
+                       case 0x02:
+                          Y=0.25  ; U=0.5   ; V=0     ; phase_shift = 12.0f; break; //Dark Blue
+                       case 0x03:
+                          Y=0.5   ; U=1     ; V=1     ; phase_shift = -6.0f; break; //Purple
+                       case 0x04:
+                          Y=0.25  ; U=0     ; V=-0.5  ; phase_shift = 12.0f; break; //Dark Green
+                       case 0x05:
+                          Y=0.5   ; U=0     ; V=0     ; break; //lower Gray
+                       case 0x06:
+                          Y=0.5   ; U=1     ; V=-1    ; phase_shift = -6.0f; break; //Medium Blue
+                       case 0x07:
+                          Y=0.75  ; U=0.5   ; V=0     ; phase_shift = 6.0f; break; //Light Blue
+                       case 0x10:
+                          Y=0.25  ; U=-0.5  ; V=0     ; phase_shift = 12.0f; break; //Brown
+                       case 0x11:
+                          Y=0.5   ; U=-1    ; V=1     ; phase_shift = -6.0f; break; //Orange
+                       case 0x12:
+                          Y=0.5   ; U=0     ; V=0     ; break; //upper Gray
+                       case 0x13:
+                          Y=0.75  ; U=0     ; V=0.5   ; phase_shift = 6.0f; break; //Pink
+                       case 0x14:
+                          Y=0.5   ; U=-1    ; V=-1    ; phase_shift = -6.0f; break; //Light Green
+                       case 0x15:
+                          Y=0.75  ; U=-0.5  ; V=0     ; phase_shift = 6.0f; break; //Yellow
+                       case 0x16:
+                          Y=0.75  ; U=0     ; V=-0.5  ; phase_shift = 6.0f; break; //Aquamarine
+                       case 0x17:
+                          Y=1     ; U=0     ; V=0     ; break; //White
+                    }
+
+                    hue = phase_shift * PI / 180.0f;
+
+                    U2 = (U * cos(hue) + V * sin(hue));
+                    V2 = (V * cos(hue) - U * sin(hue));
+
+                    r = gamma_correct(Y + 1.140 * V2, 1);
+                    g = gamma_correct(Y - 0.395 * U2 - 0.581 * V2, 1);
+                    b = gamma_correct(Y + 2.032 * U2, 1);
+                    m = gamma_correct(Y, 1);
+
+                    break;
+
+
+                 case PALETTE_LASER: //apple
                     phase_shift = 0.0f;
                     switch (i & 0x17) {
                        case 0x00:
@@ -3142,36 +3467,37 @@ int max_palette_count;
                     max_palette_count = 32;
                     break;
 
-                 case PALETTE_XRGB:
+
+                 case PALETTE_VIDEO7:  //laser
                     phase_shift = 0.0f;
                     switch (i & 0x17) {
                        case 0x00:
                           Y=0     ; U=0     ; V=0     ; break; //Black
                        case 0x01:
                           Y=0.25  ; U=0     ; V=0.5   ; phase_shift = 6.0f; break; //Magenta
-                       case 0x02:
-                          Y=0.25  ; U=0.5   ; V=0     ; phase_shift = 12.0f; break; //Dark Blue
-                       case 0x03:
-                          Y=0.5   ; U=1     ; V=1     ; phase_shift = -6.0f; break; //Purple
                        case 0x04:
-                          Y=0.25  ; U=0     ; V=-0.5  ; phase_shift = 12.0f; break; //Dark Green
+                          Y=0.25  ; U=0.5   ; V=0     ; phase_shift = 12.0f; break; //Dark Blue
                        case 0x05:
-                          Y=0.5   ; U=0     ; V=0     ; break; //lower Gray
-                       case 0x06:
-                          Y=0.5   ; U=1     ; V=-1    ; phase_shift = -6.0f; break; //Medium Blue
+                          Y=0.5   ; U=1     ; V=1     ; phase_shift = -6.0f; break; //Purple
+                       case 0x02:
+                          Y=0.25  ; U=0     ; V=-0.5  ; phase_shift = 12.0f; break; //Dark Green
                        case 0x07:
+                          Y=0.5   ; U=0     ; V=0     ; break; //lower Gray
+                       case 0x14:
+                          Y=0.5   ; U=1     ; V=-1    ; phase_shift = -6.0f; break; //Medium Blue
+                       case 0x06:
                           Y=0.75  ; U=0.5   ; V=0     ; phase_shift = 6.0f; break; //Light Blue
-                       case 0x10:
+                       case 0x03:
                           Y=0.25  ; U=-0.5  ; V=0     ; phase_shift = 12.0f; break; //Brown
                        case 0x11:
                           Y=0.5   ; U=-1    ; V=1     ; phase_shift = -6.0f; break; //Orange
-                       case 0x12:
+                       case 0x10:
                           Y=0.5   ; U=0     ; V=0     ; break; //upper Gray
-                       case 0x13:
-                          Y=0.75  ; U=0     ; V=0.5   ; phase_shift = 6.0f; break; //Pink
-                       case 0x14:
-                          Y=0.5   ; U=-1    ; V=-1    ; phase_shift = -6.0f; break; //Light Green
                        case 0x15:
+                          Y=0.75  ; U=0     ; V=0.5   ; phase_shift = 6.0f; break; //Pink
+                       case 0x12:
+                          Y=0.5   ; U=-1    ; V=-1    ; phase_shift = -6.0f; break; //Light Green
+                       case 0x13:
                           Y=0.75  ; U=-0.5  ; V=0     ; phase_shift = 6.0f; break; //Yellow
                        case 0x16:
                           Y=0.75  ; U=0     ; V=-0.5  ; phase_shift = 6.0f; break; //Aquamarine
@@ -3188,8 +3514,11 @@ int max_palette_count;
                     g = gamma_correct(Y - 0.395 * U2 - 0.581 * V2, 1);
                     b = gamma_correct(Y + 2.032 * U2, 1);
                     m = gamma_correct(Y, 1);
-
+                    max_palette_count = 32;
                     break;
+
+
+
 
                  case PALETTE_SPECTRUM:
                     switch (i & 0x09) {
@@ -4238,6 +4567,100 @@ int max_palette_count;
                 case PALETTE_VIC20: {
                        static int c64_translate[] = {0, 6, 2, 4, 9, 11, 12, 3, 8, 14, 15, 7, 5, 10, 13, 1};
                        static int palette[] = {
+
+                            // vice
+                            0x00000000,
+                            0x00FFFFFF,
+                            0x00F00000,
+                            0x0000F0F0,
+                            0x00600060,
+                            0x0000A000,
+                            0x000000F0,
+                            0x00D0D000,
+                            0x00C0A000,
+                            0x00FFA000,
+                            0x00F08080,
+                            0x0000FFFF,
+                            0x00FF00FF,
+                            0x0000FF00,
+                            0x0000A0FF,
+                            0x00FFFF00
+
+
+/*
+                            // colodore_vic
+                            0x00000000,
+                            0x00FFFFFF,
+                            0x006D2327,
+                            0x00A0FEF8,
+                            0x008E3C97,
+                            0x007EDA75,
+                            0x00252390,
+                            0x00FFFF86,
+                            0x00A4643B,
+                            0x00FFC8A1,
+                            0x00F2A7AB,
+                            0x00DBFFFF,
+                            0x00FFB4FF,
+                            0x00D7FFCE,
+                            0x009D9AFF,
+                            0x00FFFFC9
+
+                            // mike-ntsc
+                            0x00000000,
+                            0x00FFFFFF,
+                            0x00F91137,
+                            0x0035F9F6,
+                            0x00FF3CC6,
+                            0x003CEDA9,
+                            0x000F57F7,
+                            0x00FEE963,
+                            0x00FB6244,
+                            0x00FBBFDE,
+                            0x00F3ACE5,
+                            0x00A8EADD,
+                            0x00E6B8F7,
+                            0x00ABDDA4,
+                            0x006AB3E7,
+                            0x00F7DAA5
+
+                            // mike-pal
+                            0x00000000,
+                            0x00FFFFFF,
+                            0x00B61F21,
+                            0x004DF0FF,
+                            0x00B43FFF,
+                            0x0044E237,
+                            0x001A34FF,
+                            0x00DCD71B,
+                            0x00CA5400,
+                            0x00E9B072,
+                            0x00E79293,
+                            0x009AF7FD,
+                            0x00E09FFF,
+                            0x008FE493,
+                            0x008290FF,
+                            0x00E5DE85
+
+                            // PALette
+                            0x00000000,
+                            0x00FFFFFF,
+                            0x00972A2E,
+                            0x0064E3DE,
+                            0x00AD3CBF,
+                            0x005CDC54,
+                            0x004032B9,
+                            0x00D7E745,
+                            0x00BA6A24,
+                            0x00E1B996,
+                            0x00DAA3A5,
+                            0x00B6F6F3,
+                            0x00DEA6E8,
+                            0x00B2F3AF,
+                            0x00A69EE2,
+                            0x00F4FCAB
+
+                            // OLD
                             0x000000,
                             0xf0f0f0,
                             0x671317,
@@ -4254,32 +4677,410 @@ int max_palette_count;
                             0x8FE986,
                             0x716EE7,
                             0xEAED74
-
-/*
-                            0x000000,
-                            0xffffff,
-                            0x6d2327,
-                            0xa0fef8,
-                            0x8e3c97,
-                            0x7eda75,
-                            0x252390,
-                            0xffff86,
-                            0xa4643b,
-                            0xffc8a1,
-                            0xf2a7ab,
-                            0xdbffff,
-                            0xffb4ff,
-                            0xd7ffce,
-                            0x9d9aff,
-                            0xffffc9
 */
-
-
 
                         };
                         b = palette[c64_translate[i]] & 0xff;
                         g = (palette[c64_translate[i]] >> 8) & 0xff;
                         r = (palette[c64_translate[i]] >> 16) & 0xff;
+                        max_palette_count = 16;
+                 }
+                 break;
+
+
+                case PALETTE_NES: {
+                    static int palette[] = {
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x595F5959,
+                            0x108F0000,
+                            0x178F0018,
+                            0x2077003F,
+                            0x23550055,
+                            0x1B110055,
+                            0x19000055,
+                            0x28002244,
+                            0x2D003333,
+                            0x23003311,
+                            0x1F113300,
+                            0x2F444400,
+                            0x33664400,
+                            0x00000000,
+                            0xAAAAAAAA,
+                            0x41DD4400,
+                            0x3EEE1155,
+                            0x3EEE0077,
+                            0x43BB0099,
+                            0x3C5500AA,
+                            0x4B003399,
+                            0x50004488,
+                            0x5A006666,
+                            0x4B006633,
+                            0x3B006600,
+                            0x45556600,
+                            0x41885500,
+                            0x07080808,
+                            0xEEEEEEEE,
+                            0x81FF8844,
+                            0x86FF7777,
+                            0x72FF4499,
+                            0x7AEE44BB,
+                            0x809955CC,
+                            0x854466DD,
+                            0x8C0088CC,
+                            0x9B00AABB,
+                            0x9100BB77,
+                            0x7B22BB22,
+                            0x8577BB22,
+                            0x8FCCBB22,
+                            0x44444444,
+                            0xEEEEEEEE,
+                            0xC2FFCC99,
+                            0xB3FFAAAA,
+                            0xAEFF99BB,
+                            0xB8FF99DD,
+                            0xBADD99EE,
+                            0xBEAAAAEE,
+                            0xC699BBEE,
+                            0xD888DDEE,
+                            0xC988DDBB,
+                            0xC099DD99,
+                            0xC4BBDD99,
+                            0xCAEEDD99,
+                            0xAAAAAAAA,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x40723939,
+                            0x13AB0000,
+                            0x18AB000F,
+                            0x1C8E0028,
+                            0x1C660037,
+                            0x12140037,
+                            0x10000037,
+                            0x1A00162C,
+                            0x1D002121,
+                            0x1600210B,
+                            0x15142100,
+                            0x23512C00,
+                            0x277A2C00,
+                            0x00000000,
+                            0x79CC6E6E,
+                            0x37FF2C00,
+                            0x34FF0B37,
+                            0x34FF004D,
+                            0x37E00063,
+                            0x2C66006E,
+                            0x31002163,
+                            0x34002C58,
+                            0x3A004242,
+                            0x30004221,
+                            0x26004200,
+                            0x32664200,
+                            0x33A33700,
+                            0x05090505,
+                            0xA6FF9A9A,
+                            0x5EFF582C,
+                            0x61FF4D4D,
+                            0x54FF2C63,
+                            0x5BFF2C79,
+                            0x5DB73784,
+                            0x5B51428F,
+                            0x5B005884,
+                            0x65006E79,
+                            0x5E00794D,
+                            0x52287916,
+                            0x5E8E7916,
+                            0x69F47916,
+                            0x30512C2C,
+                            0xA6FF9A9A,
+                            0x88FF8463,
+                            0x7EFF6E6E,
+                            0x7BFF6379,
+                            0x82FF638F,
+                            0x85FF639A,
+                            0x86CC6E9A,
+                            0x8AB7799A,
+                            0x95A38F9A,
+                            0x8BA38F79,
+                            0x86B78F63,
+                            0x8BE08F63,
+                            0x8FFF8F63,
+                            0x79CC6E6E,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x483D396A,
+                            0x0A5C0000,
+                            0x135C001C,
+                            0x1F4D004B,
+                            0x24370066,
+                            0x1F0B0066,
+                            0x1E000066,
+                            0x25001651,
+                            0x2500213D,
+                            0x19002114,
+                            0x140B2100,
+                            0x1E2C2C00,
+                            0x21422C00,
+                            0x00000000,
+                            0x8A6E6ECC,
+                            0x2A8F2C00,
+                            0x369A0B66,
+                            0x3C9A008E,
+                            0x447900B7,
+                            0x433700CC,
+                            0x4A0021B7,
+                            0x4A002CA3,
+                            0x4B00427A,
+                            0x3900423D,
+                            0x26004200,
+                            0x2D374200,
+                            0x2A583700,
+                            0x06050509,
+                            0xB89A9AFF,
+                            0x5FA55851,
+                            0x6AA54D8E,
+                            0x63A52CB7,
+                            0x6E9A2CE0,
+                            0x746337F4,
+                            0x782C42FF,
+                            0x7D0058F4,
+                            0x83006EE0,
+                            0x7200798E,
+                            0x56167928,
+                            0x5C4D7928,
+                            0x62847928,
+                            0x372C2C51,
+                            0xB89A9AFF,
+                            0x97A584B7,
+                            0x90A56ECC,
+                            0x90A563E0,
+                            0x99A563FF,
+                            0x968F63FF,
+                            0x996E6EFF,
+                            0x9E6379FF,
+                            0xAA588FFF,
+                            0xA1588FE0,
+                            0x96638FB7,
+                            0x99798FB7,
+                            0x9C9A8FB7,
+                            0x8A6E6ECC,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x00000000,
+                            0x2D302D2D,
+                            0x08480000,
+                            0x0B48000C,
+                            0x103C001F,
+                            0x112B002B,
+                            0x0D08002B,
+                            0x0C00002B,
+                            0x14001122,
+                            0x16001919,
+                            0x11001908,
+                            0x10081900,
+                            0x18222200,
+                            0x1A332200,
+                            0x00000000,
+                            0x56565656,
+                            0x21702200,
+                            0x1F78082B,
+                            0x1F78003C,
+                            0x225E004D,
+                            0x1E2B0056,
+                            0x2600194D,
+                            0x28002244,
+                            0x2D003333,
+                            0x26003319,
+                            0x1E003300,
+                            0x232B3300,
+                            0x21442B00,
+                            0x04040404,
+                            0x78787878,
+                            0x41814422,
+                            0x44813C3C,
+                            0x3A81224D,
+                            0x3E78225E,
+                            0x414D2B67,
+                            0x43223370,
+                            0x47004467,
+                            0x4E00565E,
+                            0x49005E3C,
+                            0x3E115E11,
+                            0x433C5E11,
+                            0x48675E11,
+                            0x22222222,
+                            0x78787878,
+                            0x6281674D,
+                            0x5B815656,
+                            0x58814D5E,
+                            0x5D814D70,
+                            0x5E704D78,
+                            0x60565678,
+                            0x644D5E78,
+                            0x6D447078,
+                            0x6544705E,
+                            0x614D704D,
+                            0x635E704D,
+                            0x6678704D,
+                            0x56565656
+                        };
+                        r = palette[i] & 0xff;
+                        g = (palette[i] >> 8) & 0xff;
+                        b = (palette[i] >> 16) & 0xff;
+                        m = (palette[i] >> 24) & 0xff;
+                        max_palette_count = 256;
+                 }
+                 break;
+
+                case PALETTE_MASTER_SYSTEM: {
+                    static int palette[] = {
+                            0x00000000,
+                            0x09550000,
+                            0x13AA0000,
+                            0x1DFF0000,
+                            0x31005500,
+                            0x3B555500,
+                            0x45AA5500,
+                            0x4EFF5500,
+                            0x6300AA00,
+                            0x6D55AA00,
+                            0x77AAAA00,
+                            0x80FFAA00,
+                            0x9500FF00,
+                            0x9F55FF00,
+                            0xA9AAFF00,
+                            0xB2FFFF00,
+                            0x19000055,
+                            0x23550055,
+                            0x2CAA0055,
+                            0x36FF0055,
+                            0x4B005555,
+                            0x55555555,
+                            0x5EAA5555,
+                            0x68FF5555,
+                            0x7D00AA55,
+                            0x8655AA55,
+                            0x90AAAA55,
+                            0x9AFFAA55,
+                            0xAF00FF55,
+                            0xB855FF55,
+                            0xC2AAFF55,
+                            0xCCFFFF55,
+                            0x320000AA,
+                            0x3C5500AA,
+                            0x46AA00AA,
+                            0x4FFF00AA,
+                            0x640055AA,
+                            0x6E5555AA,
+                            0x78AA55AA,
+                            0x81FF55AA,
+                            0x9600AAAA,
+                            0xA055AAAA,
+                            0xAAAAAAAA,
+                            0xB3FFAAAA,
+                            0xC800FFAA,
+                            0xD255FFAA,
+                            0xDBAAFFAA,
+                            0xE5FFFFAA,
+                            0x4C0000FF,
+                            0x555500FF,
+                            0x5FAA00FF,
+                            0x69FF00FF,
+                            0x7E0055FF,
+                            0x875555FF,
+                            0x91AA55FF,
+                            0x9BFF55FF,
+                            0xB000AAFF,
+                            0xB955AAFF,
+                            0xC3AAAAFF,
+                            0xCDFFAAFF,
+                            0xE100FFFF,
+                            0xEB55FFFF,
+                            0xF5AAFFFF,
+                            0xFFFFFFFF
+                        };
+                        r = palette[i & 0x3f] & 0xff;
+                        g = (palette[i & 0x3f] >> 8) & 0xff;
+                        b = (palette[i & 0x3f] >> 16) & 0xff;
+                        m = (palette[i & 0x3f] >> 24) & 0xff;
+                        max_palette_count = 64;
+                 }
+                 break;
+
+
+                case PALETTE_INTELLIVISION_LUMACODE: {
+                    static int palette[] = {
+                            0x0405000C,
+                            0x37FF2D00,
+                            0x70003EFF,
+                            0xC364D4C9,
+                            0x480F7800,
+                            0x6520A700,
+                            0xD827EAFA,
+                            0xFDFFFCFF,
+                            0xA7A8A8A7,
+                            0xAFFFCB5A,
+                            0xAD00A6FF,
+                            0x4500583C,
+                            0x777632FF,
+                            0xADFF95BD,
+                            0x9E30CD6C,
+                            0x597D1AC8
+                        };
+                        r = palette[i & 0x0f] & 0xff;
+                        g = (palette[i & 0x0f] >> 8) & 0xff;
+                        b = (palette[i & 0x0f] >> 16) & 0xff;
+                        m = (palette[i & 0x0f] >> 24) & 0xff;
+                        max_palette_count = 16;
+                 }
+                 break;
+
+                case PALETTE_G7000: {
+                    static int palette[] = {
+                            0x00000000,
+                            0x14B60000,
+                            0x6A00B600,
+                            0x7FB6B600,
+                            0x360000B6,
+                            0x4BB600B6,
+                            0xA100B6B6,
+                            0xB5B6B6B6,
+                            0x49494949,
+                            0x5DFF4949,
+                            0xB349FF49,
+                            0xC8FFFF49,
+                            0x7F4949FF,
+                            0x94FF49FF,
+                            0xEA49FFFF,
+                            0xFFFFFFFF
+                        };
+                        r = palette[i & 0x0f] & 0xff;
+                        g = (palette[i & 0x0f] >> 8) & 0xff;
+                        b = (palette[i & 0x0f] >> 16) & 0xff;
+                        m = (palette[i & 0x0f] >> 24) & 0xff;
                         max_palette_count = 16;
                  }
                  break;
@@ -4926,20 +5727,58 @@ void osd_write_palette(int new_active) {
     if (capinfo->bpp < 16) {
         if (new_active != old_active) {
             old_active = new_active;
-            int num_colours = (capinfo->bpp == 8) ? 256 : 16;
-            RPI_PropertyInit();
+            //int num_colours = (capinfo->bpp == 8) ? 256 : 16;
+            int palette_changed;
+            uint32_t * current_palette_data;
             if (new_active != 0) {
-                RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, osd_palette_data);
+                current_palette_data = osd_palette_data;
             } else {
-                RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, palette_data);
+                current_palette_data = palette_data;
             }
-            RPI_PropertyProcess();
-            //log_info("***Palette change %d", new_active);
+            for (int i=0; i< 256; i++) {
+                if (lastpalette[i] != current_palette_data[i]) {
+                    palette_changed = 1;
+                }
+                lastpalette[i] = current_palette_data[i];
+            }
+            if (palette_changed) {
+                write_palette(current_palette_data);
+/*
+                terminate_vc_0();       //stop capture to allow mailbox to work
+                RPI_PropertyInit();
+                RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, current_palette_data);
+                RPI_PropertyProcess();
+                wait_for_fake_pi_fieldsync(); //wait for palette update
+                start_vc_0();           //start capture code again on first VPU (stops mailbox and fake vsync)
+*/
+            }
+
         }
     }
 }
 
-void osd_update_palette() {
+
+int translate_palette_colour(int colour) {
+    if (mono_board_detected() == 0) {
+        switch (get_feature(F_MONO_PALETTE)) {
+            default:
+            case MONO_PALETTE_GREEN:
+                return colour;
+            case MONO_PALETTE_BLUE:
+                return (colour & 0xc0) | ((colour & 0x24) >> 1) | ((colour & 0x12) << 1) | ((colour & 0x09));
+            case MONO_PALETTE_RED:
+                return (colour & 0xc0) | ((colour & 0x24)) | ((colour & 0x12) >> 1) | ((colour & 0x09) << 1);
+        }
+    } else {
+        return colour;
+    }
+}
+
+int get_border_colour() {
+    return translate_palette_colour(get_feature(F_BORDER_COLOUR));
+}
+
+void osd_update_palette(int hardware_direct) {
     int r = 0;
     int g = 0;
     int b = 0;
@@ -4947,7 +5786,8 @@ void osd_update_palette() {
     int num_colours = (capinfo->bpp >= 8) ? 256 : 16;
     int design_type = (cpld->get_version() >> VERSION_DESIGN_BIT) & 0x0F;
     int max_palette_count = palette_array[get_parameter(F_PALETTE)][MAX_PALETTE_ENTRIES - 1];
-
+    uint32_t * current_palette_data;
+    int palette_changed = 0;
     //copy selected palette to current palette, translating for Atom cpld and inverted Y setting (required for 6847 direct Y connection)
 
     for (int i = 0; i < num_colours; i++) {
@@ -4963,6 +5803,9 @@ void osd_update_palette() {
                   | ((i & 0x10) >> 4)
                   | ((i & 0x20) >> 1)
                   | ((i & 0x40) >> 5);
+        }
+        if (get_feature(F_MONO_PALETTE) != MONO_PALETTE_GREEN) {
+            i_adj = translate_palette_colour(i_adj);
         }
 
         if(design_type == DESIGN_ATOM) {
@@ -5033,6 +5876,8 @@ void osd_update_palette() {
         }
     }
 */
+
+
     // modify translated palette for remaining settings
     for (int i = 0; i < num_colours; i++) {
         if (paletteFlags & BIT_MODE2_PALETTE) {
@@ -5068,12 +5913,13 @@ void osd_update_palette() {
                 b = 0;
                 break;
              case COLOUR_AMBER:
-                r = m*0xdf/0xff;
-                g = m;
+                r = m*255/255;
+                g = m*191/255;
                 b = 0;
                 break;
              }
         }
+
 
         palette_data_16[i] = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
         if (i >= (num_colours >> 1)) {
@@ -5103,68 +5949,93 @@ void osd_update_palette() {
     }
 
     if (get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_LUMACODE || get_parameter(F_PALETTE_CONTROL) == PALETTECONTROL_C64_YUV) {
-        for (int i=0; i < 256; i++) {
-            double R = (double)(palette_data[i & 0x0f] & 0xff) / 255;
-            double G = (double)((palette_data[i & 0x0f] >> 8) & 0xff) / 255;
-            double B = (double)((palette_data[i & 0x0f] >> 16) & 0xff) / 255;
+        if (get_parameter(F_NTSC_COLOUR)) {
+            for (int i=0; i < 256; i++) {
+                double R = (double)(palette_data[i & 0x0f] & 0xff) / 255;
+                double G = (double)((palette_data[i & 0x0f] >> 8) & 0xff) / 255;
+                double B = (double)((palette_data[i & 0x0f] >> 16) & 0xff) / 255;
 
-            double R2 = (double)(palette_data[i >> 4] & 0xff) / 255;
-            double G2 = (double)((palette_data[i >> 4] >> 8) & 0xff) / 255;
-            double B2 = (double)((palette_data[i >> 4] >> 16) & 0xff) / 255;
+                double R2 = (double)(palette_data[i >> 4] & 0xff) / 255;
+                double G2 = (double)((palette_data[i >> 4] >> 8) & 0xff) / 255;
+                double B2 = (double)((palette_data[i >> 4] >> 16) & 0xff) / 255;
 
-            double Y = 0.299 * R + 0.587 * G + 0.114 * B;
-            double U = -0.14713 * R - 0.28886 * G + 0.436 * B;
-            double V = 0.615 * R - 0.51499 * G - 0.10001 * B;
+                double Y = 0.299 * R + 0.587 * G + 0.114 * B;
+                double U = -0.14713 * R - 0.28886 * G + 0.436 * B;
+                double V = 0.615 * R - 0.51499 * G - 0.10001 * B;
 
-            //double Y2 = 0.299 * R2 + 0.587 * G2 + 0.114 * B2;
-            double U2 = -0.14713 * R2 - 0.28886 * G2 + 0.436 * B2;
-            double V2 = 0.615 * R2 - 0.51499 * G2 - 0.10001 * B2;
+                //double Y2 = 0.299 * R2 + 0.587 * G2 + 0.114 * B2;
+                double U2 = -0.14713 * R2 - 0.28886 * G2 + 0.436 * B2;
+                double V2 = 0.615 * R2 - 0.51499 * G2 - 0.10001 * B2;
 
-            double hue = get_parameter(F_PAL_ODD_LEVEL) * PI / 180.0f;
-            double U3 = (U2 * cos(hue) - V2 * sin(hue));
-            double V3 = (V2 * cos(hue) - U2 * sin(hue));
+                double hue = get_parameter(F_PAL_ODD_LEVEL) * PI / 180.0f;
+                double U3 = (U2 * cos(hue) - V2 * sin(hue));
+                double V3 = (V2 * cos(hue) - U2 * sin(hue));
 
-            if (get_parameter(F_PAL_ODD_LINE) == PAL_ODD_ALL || (get_parameter(F_PAL_ODD_LINE) == PAL_ODD_BLENDED && (i & 0x0f) != (i >> 4))){
-                U3 = (U + U3) / 2;
-                V3 = (V + V3) / 2;
-            } else {
-                U3 = (U + U2) / 2;
-                V3 = (V + V2) / 2;
+                if (get_parameter(F_PAL_ODD_LINE) == PAL_ODD_ALL || (get_parameter(F_PAL_ODD_LINE) == PAL_ODD_BLENDED && (i & 0x0f) != (i >> 4))){
+                    U3 = (U + U3) / 2;
+                    V3 = (V + V3) / 2;
+                } else {
+                    U3 = (U + U2) / 2;
+                    V3 = (V + V2) / 2;
+                }
+
+                U = (U + U2) / 2;
+                V = (V + V2) / 2;
+
+                R = (Y + 1.140 * V);
+                G = (Y - 0.396 * U - 0.581 * V);
+                B = (Y + 2.029 * U);
+
+                R2 = (Y + 1.140 * V3);
+                G2 = (Y - 0.396 * U3 - 0.581 * V3);
+                B2 = (Y + 2.029 * U3);
+
+                double normalised_gamma = 1.0f;
+                R = gamma_correct(R, normalised_gamma) / 16;
+                G = gamma_correct(G, normalised_gamma) / 16;
+                B = gamma_correct(B, normalised_gamma) / 16;
+
+                R2 = gamma_correct(R2, normalised_gamma) / 16;
+                G2 = gamma_correct(G2, normalised_gamma) / 16;
+                B2 = gamma_correct(B2, normalised_gamma) / 16;
+                //log_info("%d = %04f, %04f, %04f : %04f, %04f, %04f", i,R,G,B,R2,G2,B2);
+                c64_artifact_palette_16[i] = ((int)R2 << 24) | ((int)G2 << 20) | ((int)B2 << 16) | ((int)R << 8) | ((int)G << 4) | (int)B;
             }
-
-            U = (U + U2) / 2;
-            V = (V + V2) / 2;
-
-            R = (Y + 1.140 * V);
-            G = (Y - 0.396 * U - 0.581 * V);
-            B = (Y + 2.029 * U);
-
-            R2 = (Y + 1.140 * V3);
-            G2 = (Y - 0.396 * U3 - 0.581 * V3);
-            B2 = (Y + 2.029 * U3);
-
-            double normalised_gamma = 1.0f;
-            R = gamma_correct(R, normalised_gamma) / 16;
-            G = gamma_correct(G, normalised_gamma) / 16;
-            B = gamma_correct(B, normalised_gamma) / 16;
-
-            R2 = gamma_correct(R2, normalised_gamma) / 16;
-            G2 = gamma_correct(G2, normalised_gamma) / 16;
-            B2 = gamma_correct(B2, normalised_gamma) / 16;
-            //log_info("%d = %04f, %04f, %04f : %04f, %04f, %04f", i,R,G,B,R2,G2,B2);
-            c64_artifact_palette_16[i] = ((int)R2 << 24) | ((int)G2 << 20) | ((int)B2 << 16) | ((int)R << 8) | ((int)G << 4) | (int)B;
+        } else {
+            for (int i=0; i < 256; i++) {
+                int R = (palette_data[i & 0x0f] & 0xff) >> 4;
+                int G = ((palette_data[i & 0x0f] >> 8) & 0xff) >> 4;
+                int B = ((palette_data[i & 0x0f] >> 16) & 0xff) >> 4;
+                c64_artifact_palette_16[i] = ((int)R << 24) | ((int)G << 20) | ((int)B << 16) | ((int)R << 8) | ((int)G << 4) | (int)B;
+            }
         }
     }
 
-
     if (capinfo->bpp < 16) {
-        RPI_PropertyInit();
         if (active) {
-            RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, osd_palette_data);
+            current_palette_data = osd_palette_data;
         } else {
-            RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, palette_data);
+            current_palette_data = palette_data;
         }
-        RPI_PropertyProcess();
+
+        for (int i=0; i< 256; i++) {
+            if (lastpalette[i] != current_palette_data[i]) {
+                palette_changed = 1;
+            }
+            lastpalette[i] = current_palette_data[i];
+        }
+
+        if (palette_changed) {
+            if (hardware_direct) {
+                write_palette(current_palette_data);
+            } else {
+                RPI_PropertyInit();
+                RPI_PropertyAddTag(TAG_SET_PALETTE, num_colours, current_palette_data);
+                RPI_PropertyProcess();
+                wait_for_fake_pi_fieldsync();  // wait until palette change completed as capture code running on VPU0 will stop the update
+                write_palette(current_palette_data);  //do direct hardware anyway as mailbox call sometimes fails but is preferable as it is done during VBI
+            }
+        }
         old_active = active;
     }
 }
@@ -5175,7 +6046,7 @@ void osd_clear() {
       osd_update((uint32_t *) (capinfo->fb + capinfo->pitch * capinfo->height * get_current_display_buffer() + capinfo->pitch * capinfo->v_adjust + capinfo->h_adjust), capinfo->pitch, 1);
       memset(buffer, 0, sizeof(buffer));
       active = 0;
-      osd_update_palette();
+      osd_update_palette(0);
    }
    osd_hwm = 0;
 }
@@ -5253,7 +6124,7 @@ int save_profile(char *path, char *name, char *buffer, char *default_buffer, cha
 
    i = 0;
    while (features[i].key >= 0) {
-      if ((default_buffer != NULL && i != F_TIMING_SET && i != F_RESOLUTION && i != F_REFRESH && i != F_SCALING && i != F_FRONTEND && i != F_PROFILE && i != F_SAVED_CONFIG && i != F_SUB_PROFILE && i!= F_BUTTON_REVERSE && i != F_HDMI_MODE && i != F_HDMI_AUTO && i != F_PROFILE_NUM && i != F_H_WIDTH && i != F_V_HEIGHT && i != F_H_OFFSET && i != F_V_OFFSET && i != F_CLOCK && i != F_LINE_LEN && (i != F_AUTO_SWITCH || sub_default_buffer == NULL))
+      if ((default_buffer != NULL && features[i].save != 0 && i != F_TIMING_SET && (i != F_AUTO_SWITCH || sub_default_buffer == NULL))
           || (default_buffer == NULL && i == F_TIMING_SET && get_feature(F_AUTO_SWITCH) > AUTOSWITCH_MODE7)
           || (default_buffer == NULL && i == F_AUTO_SWITCH) ) {
          strcpy(param_string, features[i].property_name);
@@ -5282,7 +6153,7 @@ int save_profile(char *path, char *name, char *buffer, char *default_buffer, cha
 
    if(custom_profile >= 0 ) {
        char custom_name[MAX_STRING_SIZE];
-       sprintf(custom_name, "%s/%s%d_", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, custom_profile);
+       sprintf(custom_name, "%s/%s%d", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, custom_profile);
        return file_save_custom_profile(custom_name, buffer, pointer - buffer);
    } else {
        if (path != NULL) {
@@ -5361,7 +6232,7 @@ void process_single_profile(char *buffer) {
 
    i = 0;
    while(features[i].key >= 0) {
-      if (i != F_RESOLUTION && i != F_REFRESH && i != F_SCALING && i != F_FRONTEND && i != F_PROFILE && i != F_SAVED_CONFIG && i != F_SUB_PROFILE && i!= F_BUTTON_REVERSE && i != F_HDMI_MODE && i != F_HDMI_AUTO && i != F_PROFILE_NUM && i != F_H_WIDTH && i != F_V_HEIGHT && i != F_H_OFFSET && i != F_V_OFFSET && i != F_CLOCK && i != F_LINE_LEN) {
+      if (features[i].save != 0) {
          strcpy(param_string, features[i].property_name);
          prop = get_prop(buffer, param_string);
          if (prop) {
@@ -5427,28 +6298,28 @@ void process_single_profile(char *buffer) {
 
    int cpld_version =  ((cpld->get_version() >> VERSION_DESIGN_BIT) & 0x0F);
 
-   prop = get_prop(buffer, "single_button_mode");
+   if (cpld_version == DESIGN_SIMPLE) {
+      prop = get_prop(buffer, "simple_single_button_mode");
+   } else {
+      prop = get_prop(buffer, "cpld_single_button_mode");
+   }
    if (prop) {
        single_button_mode = *prop - '0';
-       if (cpld_version == DESIGN_SIMPLE) {
-           single_button_mode ^= 1;
-       }
        set_menu_table();
        if (single_button_mode) {
            log_info("Single button mode enabled");
        }
    }
 
-   prop = get_prop(buffer, "cpld_firmware_dir");
+   if ( cpld_version == DESIGN_BBC ) {
+        prop = get_prop(buffer, "bbc_cpld_firmware_dir");
+   } else if ( cpld_version == DESIGN_ATOM ) {
+        prop = get_prop(buffer, "atom_cpld_firmware_dir");
+   } else {
+        prop = get_prop(buffer, "cpld_firmware_dir");
+   }
    if (prop) {
-
-      if ( cpld_version == DESIGN_BBC ) {
-           strcpy(cpld_firmware_dir, DEFAULT_CPLD_UPDATE_DIR_3BIT);
-      } else if ( cpld_version == DESIGN_ATOM ) {
-           strcpy(cpld_firmware_dir, DEFAULT_CPLD_UPDATE_DIR_ATOM);
-      } else {
-           strcpy(cpld_firmware_dir, prop);
-      }
+        strcpy(cpld_firmware_dir, prop);
    }
    // Disable CPLDv2 specific features for CPLDv1
    if (cpld->old_firmware_support() & BIT_NORMAL_FIRMWARE_V1) {
@@ -5599,7 +6470,7 @@ void osd_set_noupdate(int line, int attr, char *text) {
    }
    if (!active) {
       active = 1;
-      osd_update_palette();
+      osd_update_palette(0);
    }
    attributes[line] = attr;
    memset(buffer + line * LINELEN, 0, LINELEN);
@@ -5621,6 +6492,11 @@ void osd_set_clear(int line, int attr, char *text) {
 
 int osd_active() {
    return active;
+}
+
+void set_osd_active() {
+   active = 1;
+   osd_update_palette(1);
 }
 
 int menu_active() {
@@ -5677,8 +6553,8 @@ void osd_show_cpld_recovery_menu(int cpld_fail_state) {
                osd_set(line++, 0, "may have already been programmed and that");
                osd_set(line++, 0, "can prevent initial reprogramming.");
                osd_set(line++, 0, "To fix this cut the jumpers JP1,JP2 & JP4.");
-               osd_set(line++, 0, "After reprogramming, remake the jumpers");
-               osd_set(line++, 0, "with solder blobs for normal operation.");
+               osd_set(line++, 0, "After reprogramming, you MUST remake the");
+               osd_set(line++, 0, "jumpers with solder blobs.");
            } else {
                osd_set(line++, ATTR_DOUBLE_SIZE,  "IMPORTANT:");
                line++;
@@ -5697,8 +6573,8 @@ void osd_show_cpld_recovery_menu(int cpld_fail_state) {
                osd_set(line++, 0, "may have already been programmed and that");
                osd_set(line++, 0, "can prevent initial reprogramming.");
                osd_set(line++, 0, "To fix this cut the jumpers JP1,JP2 & JP4.");
-               osd_set(line++, 0, "After reprogramming, remake the jumpers");
-               osd_set(line++, 0, "with solder blobs for normal operation.");
+               osd_set(line++, 0, "After reprogramming, you MUST remake the");
+               osd_set(line++, 0, "jumpers with solder blobs.");
            }
        }
    }
@@ -6310,7 +7186,7 @@ int osd_key(int key) {
                 if (!inhibit_palette_dimming && current_menu[depth] == &palette_menu
                  && (param_item->param->key == F_TINT || param_item->param->key == F_SAT || param_item->param->key == F_CONT || param_item->param->key == F_BRIGHT || param_item->param->key == F_GAMMA) ){
                     inhibit_palette_dimming = 1;
-                    osd_update_palette();
+                    osd_update_palette(0);
                 }
             }
             redraw_menu();
@@ -6476,7 +7352,7 @@ int osd_key(int key) {
          case I_SAVE_CUSTOM:
             {
                 char path[MAX_STRING_SIZE];
-                sprintf(path, "%s/%s/%s/%s%d_.txt", PROFILE_BASE, cpld->name, CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
+                sprintf(path, "%s/%s/%s/%s%d.txt", PROFILE_BASE, cpld->name, CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
                 if (first_time_press == 0 && test_file(path)) {
                     set_status_message("Press again to confirm file overwrite");
                     first_time_press = 1;
@@ -6501,7 +7377,11 @@ int osd_key(int key) {
                         osd_set(line++, 0, "be selected automatically. Following that");
                         osd_set(line++, 0, "the profile can also be accessed from the");
                         osd_set(line++, 0, "Custom entry in the Select Profile menu.");
-                        sprintf(path, "%s/%s%d_", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
+                        line++;
+                        osd_set(line++, 0, "Please post any new profiles to the issues");
+                        osd_set(line++, 0, "tab on the github for inclusion in future");
+                        osd_set(line++, 0, "releases.");
+                        sprintf(path, "%s/%s%d", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
                         write_profile_choice(path, get_parameter(F_SAVED_CONFIG), (char*) cpld->name);
                         set_general_reboot();
                     } else {
@@ -6518,7 +7398,7 @@ int osd_key(int key) {
          case I_DELETE_CUSTOM:
              {
                 char path[MAX_STRING_SIZE];
-                sprintf(path, "%s/%s/%s/%s%d_.txt", PROFILE_BASE, cpld->name, CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
+                sprintf(path, "%s/%s/%s/%s%d.txt", PROFILE_BASE, cpld->name, CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
                 if (test_file(path) || first_time_press > 0) {
                     if (first_time_press == 0) {
                         set_status_message("Press again to confirm file delete");
@@ -6539,7 +7419,7 @@ int osd_key(int key) {
                             line++;
                             osd_set(line++, 0, "After rebooting, the profile will");
                             osd_set(line++, 0, "be removed from the profile list");
-                            sprintf(path, "%s/%s%d_", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
+                            sprintf(path, "%s/%s%d", CUSTOM_PROFILE_FOLDER, CUSTOM_PROFILE_NAME, get_feature(F_PROFILE_NUM));
                             set_general_reboot();
                         } else {
                             set_status_message("Error Deleting Custom Profile");
@@ -6635,7 +7515,7 @@ int osd_key(int key) {
          osd_state = MENU;
          if  (inhibit_palette_dimming) {
             inhibit_palette_dimming = 0;
-            osd_update_palette();
+            osd_update_palette(0);
          }
       } else {
          val = get_param(param_item);
@@ -7003,13 +7883,24 @@ void osd_init() {
         }
    }
 
+   size_t wcount = 0;
+   features[F_WAVS].max = 0;
+   strcpy(wav_names[0], NOT_FOUND_STRING);
+   scan_rnames(wav_names, "/WAVs", ".wav", 4, &wcount, 0);
+   if (wcount !=0) {
+      features[F_WAVS].max = wcount - 1;
+      for (int i = 0; i < wcount; i++) {
+         log_info("FOUND WAV: %i, %s", i, wav_names[i]);
+      }
+   }
+
    // default resolution entry of not found
    features[F_RESOLUTION].max = 0;
    strcpy(resolution_names[0], NOT_FOUND_STRING);
    size_t rcount = 0;
-   scan_rnames(resolution_names, "/Resolutions/60Hz", ".txt", 9, &rcount);
+   scan_rnames(resolution_names, "/Resolutions/60Hz", ".txt", 9, &rcount, 1);
    size_t old_rcount = rcount;
-   scan_rnames(resolution_names, "/Resolutions", ".txt", 4, &rcount);
+   scan_rnames(resolution_names, "/Resolutions", ".txt", 4, &rcount, 1);
    if (rcount != old_rcount) {
        log_info("Found non standard resolution: %d)", rcount - old_rcount);
    }
@@ -7030,7 +7921,8 @@ void osd_init() {
    RPI_PropertyProcess();
    buf = RPI_PropertyGet(TAG_GET_EDID_BLOCK);
    int year = 1990;
-   int manufacturer = 0;
+   int product_code = 0;
+   char manufacturer_id[4] = "";
    int supports1080i = 0;
    int supports1080p = 0;
    int detectedwidth = 0;
@@ -7069,11 +7961,18 @@ void osd_init() {
                    }
                    EDID_name[ni - 4] = 0;
                }
-               log_info("EDID Display name is: %s", EDID_name);
+               //log_info("EDID Display name is: %s", EDID_name);
            }
        }
 
-       manufacturer = buf->data.buffer_8[table_offset + 9] | (buf->data.buffer_8[table_offset + 8] << 8);  //big endian
+       int mf = buf->data.buffer_8[table_offset + 9] | (buf->data.buffer_8[table_offset + 8] << 8);  //big endian
+       manufacturer_id[0] = ((mf >> 10) & 0x1f) + 'A' - 1;
+       manufacturer_id[1] = ((mf >> 5) & 0x1f) + 'A' - 1;
+       manufacturer_id[2] = (mf & 0x1f) + 'A' - 1;
+       manufacturer_id[3] = 0x00;
+
+       product_code = buf->data.buffer_8[table_offset + 10] | (buf->data.buffer_8[table_offset + 11] << 8);
+
        year = year + buf->data.buffer_8[table_offset + 17];
 
        int extensionblocks = buf->data.buffer_8[table_offset + 126];
@@ -7123,11 +8022,21 @@ void osd_init() {
        }
    }
 
-   log_info("Manufacturer = %4X, year = %d", manufacturer, year);
+   char auto_workaround_path[MAX_STRING_SIZE];
+   int force_50hz = 0;
+   sprintf(auto_workaround_path, "/Resolutions/Force_50Hz/%dx%d_%s_%s.txt", detectedwidth, detectedheight, EDID_name, manufacturer_id);
+   log_info("Testing force 50Hz refresh path: %s", auto_workaround_path);
+   if (test_file(auto_workaround_path)) {
+        log_info("Force 50hz detected");
+        Vrefresh_lo = 50;
+        force_50hz = 1;
+   }
 
-   if (EIA_CEA_861_extension && supports1080i && !supports1080p) {      //could add year limit here as well
-       log_info("Monitor has EIA/CEA-861 extension, supports 1080i@50 but doesn't support 1080p@50, limiting 50Hz support");
-       Vrefresh_lo = 60;
+   if (!force_50hz) {
+        if (EIA_CEA_861_extension && supports1080i && !supports1080p) {      //could add year limit here as well
+            log_info("Monitor has EIA/CEA-861 extension, supports 1080i@50 but doesn't support 1080p@50, limiting 50Hz support");
+            Vrefresh_lo = 60;
+        }
    }
 
    log_info("Lowest vertical frequency supported by monitor = %d Hz", Vrefresh_lo);
@@ -7144,6 +8053,8 @@ void osd_init() {
        delay_in_arm_cycles_cpu_adjust(200000000);
        reboot();
     }
+
+   log_info("Monitor Name = %s, manufacturer ID = %s, product code = 0x%04X, year = %d", EDID_name, manufacturer_id, product_code, year);
 
    int valid_edid = 1;
    if (strcmp(EDID_name, "MZ0404") == 0) {
@@ -7325,34 +8236,51 @@ void osd_init() {
    }
 
    int auto_workaround = 0;
-   char auto_workaround_path[MAX_NAMES_WIDTH] = "";
+   int resolution_confirmed = 0;
 
-#ifdef RPI4
-   if (strcmp(prop, DEFAULT_RESOLUTION) == 0 && ((detectedwidth == 2560 && detectedheight == 1440) || (detectedwidth == 3840 && detectedheight == 2160))) { //special handling for Auto as Pi won't auto detect
-#else
-   if (strcmp(prop, DEFAULT_RESOLUTION) == 0 && detectedwidth == 2560 && detectedheight == 1440) { //special handling for Auto in 2560x1440 as Pi won't auto detect
-#endif
-       sprintf(auto_workaround_path, "%dx%d/", detectedwidth, detectedheight);
-       auto_workaround = 1;
+
+   sprintf(auto_workaround_path, "/Resolutions/60Hz/%dx%d_%s_%s/Auto@60Hz.txt", get_hdisplay(), get_true_vdisplay(), EDID_name, manufacturer_id);
+   if (test_file(auto_workaround_path) || (detectedwidth == get_hdisplay() && detectedheight == get_true_vdisplay()) ) {
+       resolution_confirmed = 1;
    }
 
-   log_info("Auto %dx%d workaround = %d",detectedwidth, detectedheight, auto_workaround);
+   sprintf(auto_workaround_path, "/Resolutions/60Hz/%dx%d/Auto@60Hz.txt", detectedwidth, detectedheight);
+#ifdef RPI4
+   if (test_file(auto_workaround_path)) {
+#else
+   if (test_file(auto_workaround_path) && detectedwidth != 3840 && detectedheight != 2160) {
+#endif
+      auto_workaround = 1;
+      log_info("Auto workaround detected for %s", auto_workaround_path);
+      sprintf(auto_workaround_path, "%dx%d/", detectedwidth, detectedheight);
+   } else {
+      sprintf(auto_workaround_path, "/Resolutions/60Hz/%dx%d_%s_%s/Auto@60Hz.txt", detectedwidth, detectedheight, EDID_name, manufacturer_id);
+      log_info("Testing Resolution force path: %s", auto_workaround_path);
+      if (test_file(auto_workaround_path)) {
+         auto_workaround = 1;
+         log_info("Auto workaround detected for %s", auto_workaround_path);
+         sprintf(auto_workaround_path, "%dx%d_%s_%s/", detectedwidth, detectedheight, EDID_name, manufacturer_id);
+      } else {
+         auto_workaround_path[0] = 0;
+      }
+   }
 
-   int hdmi_mode_detected = 1;
+   int auto_workaround_detected = 1;
    if (cbytes) {
       prop = get_prop_no_space(config_buffer, "hdmi_mode");
    }
    if (!prop || !cbytes) {
-       hdmi_mode_detected = 0;
+       auto_workaround_detected = 0;
    }
 
    int reboot = 0;
-   if (auto_detected != 0 && hdmi_mode_detected != auto_workaround) {
-       log_info("reboot %d %d '%s'", hdmi_mode_detected, auto_workaround, auto_workaround_path);
+   if (auto_detected && (auto_workaround_detected != auto_workaround || (auto_workaround && !resolution_confirmed))) {
+       log_info("reboot %d %d '%s'", auto_workaround_detected, auto_workaround, auto_workaround_path);
        reboot = 1;
    } else {
-       log_info("noreboot %d %d '%s'", hdmi_mode_detected,auto_workaround, auto_workaround_path);
+       log_info("noreboot %d %d '%s'", auto_workaround_detected, auto_workaround, auto_workaround_path);
    }
+
    if (valid_edid) {
    set_auto_workaround_path(auto_workaround_path, reboot);
    }
@@ -7393,7 +8321,18 @@ void osd_init() {
    set_frontend(all_frontends[(cpld->get_version() >> VERSION_DESIGN_BIT) & 0x0F], 0);
 
    log_info("HDMI_auto = %d, HDMI_Mode = %d, EIA_CEA_861_extension = %d", hdmi_auto, hdmi_mode, EIA_CEA_861_extension);
-   if (hdmi_auto == 1) {                   // auto dvi / hdmi
+
+   if (hdmi_auto == HDMI_AUTO_FORCE_DVI) {
+       char dvipath[MAX_STRING_SIZE];
+       sprintf(dvipath, "/Resolutions/Force_DVI/%dx%d_%s_%s.txt", detectedwidth, detectedheight, EDID_name, manufacturer_id);
+       log_info("Testing DVI force path: %s", dvipath);
+       if (test_file(dvipath)) {
+          log_info("Match: Forcing DVI");
+          EIA_CEA_861_extension = 0;
+       }
+   }
+
+   if (hdmi_auto != HDMI_AUTO_OFF) {                   // auto dvi / hdmi
       if (EIA_CEA_861_extension == 0 && hdmi_mode != 0) {
           log_info("Setting HDMI mode to 0");
           set_hdmi(0, 1);
@@ -7479,9 +8418,6 @@ void osd_init() {
           features[F_PROFILE].max--;      //max is actually count-1
          // The default profile is provided by the CPLD
          prop = cpld->default_profile;
-         if (mono_board_detected() && (cpld->get_version() >> VERSION_DESIGN_BIT) == DESIGN_YUV_ANALOG) {
-             prop = MONO_BOARD_DEFAULT;
-         }
          val = 0;
          // It can be over-ridden by a local profile.txt file
          sprintf(name, "/profile_%s.txt", cpld->name);
@@ -7511,9 +8447,6 @@ void osd_init() {
             if (!found_profile) {
                 set_parameter(F_SAVED_CONFIG, 0);
                 prop = cpld->default_profile;
-                if (mono_board_detected() && (cpld->get_version() >> VERSION_DESIGN_BIT) == DESIGN_YUV_ANALOG) {
-                    prop = MONO_BOARD_DEFAULT;
-                }
                 for (int i=0; i<= features[F_PROFILE].max; i++) {
                    if (strcmp(profile_names[i] + cpld_prefix_length, prop) == 0) {
                       set_parameter(F_PROFILE, i);
@@ -7540,11 +8473,48 @@ void osd_init() {
    set_menu_table();
 }
 
+void live_debug_info() {
+//static int last_pll = -1;
+//static int count = 0;
+    if (get_audio_hardware_type() != AUDIO_NO_HARDWARE && get_system_stable() && get_parameter(F_AUDIO_CAP) && get_parameter(F_LIVE_DEBUG)) {
+        memset(buffer + 1 * LINELEN, 0, LINELEN);
+        gpioreg = (volatile uint32_t *)(_get_peripheral_base() + 0x101000UL);
+        int pll = gpioreg[PLLD_FRAC]& 0xFFFFF;
+        int error = (SMI_DSR0[5] & 0xFFFF) % 10000;
+        int sync = SMI_DSR0[6];
+        int drop = (sync & 0xFFFF) % 10000;
+        int repeat = (sync >> 16) % 10000;
+        int membuf;
+        char type;
+        if (get_parameter(F_DMA)) {
+            membuf  = (SMI_DSR0[7]) & 0xFFFF;
+            type = 'B';
+        } else {
+            membuf = *(HDMI_MAI_CTL) & (HD_MAI_CTL_ERRORF | HD_MAI_CTL_ERRORE | HD_MAI_CTL_EMPTY | HD_MAI_CTL_FULL | HD_MAI_CTL_BUSY | HD_MAI_CTL_DLATE);
+            type = 'C';
+        }
+        int hardware = get_audio_hardware_type();
+        sprintf(buffer + 1 * LINELEN, "%dK%d%c:F=%04d,D=%04d,R=%04d,P=%05X,%c=%04X",
+        hardware & AUDIO_48KHZ ? 48:24, hardware & AUDIO_1GPIO ? 1:2, hardware & AUDIO_PINS ? 'F':'L', error, drop, repeat, pll, type, membuf);
+
+        /*
+        if (pll != last_pll && count > 100) {
+            log_info("%03X", pll & 0xFFF);
+            last_pll = pll;
+            count = 0;
+        } else {
+            count++;
+        }
+        */
+    }
+}
+
+
 void osd_update(uint32_t *osd_base, int bytes_per_line, int relocate) {
    if (!active) {
       return;
    }
-
+   live_debug_info();
 #if defined(USE_CACHED_SCREEN )
    if (capinfo->video_type == VIDEO_TELETEXT && relocate) {
         osd_base += (CACHED_SCREEN_OFFSET >> 2);
@@ -7785,6 +8755,7 @@ void __attribute__ ((aligned (64))) osd_update_fast(uint32_t *osd_base, int byte
    if (!active) {
       return;
    }
+   live_debug_info();
    if (capinfo->bpp == 16 && capinfo->video_type == VIDEO_INTERLACED && (capinfo->detected_sync_type & SYNC_BIT_INTERLACED) && get_parameter(F_NORMAL_DEINTERLACE) == DEINTERLACE_NONE) {
       clear_screen();
    }

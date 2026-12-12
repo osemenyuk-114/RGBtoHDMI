@@ -30,7 +30,7 @@
 #include "videocore.c"
 #include "gitversion.h"
 #include "vid_cga_comp.h"
-
+#include "audio/start.h"
 // #define INSTRUMENT_CAL
 #define NUM_CAL_PASSES 1
 
@@ -250,38 +250,60 @@ static int ppm_range = 1;
 static int ppm_range_count = 0;
 static int powerup = 1;
 static int hsync_threshold_switch = 0;
-static int display_list_offset = 5;
+static int display_list_offset = -1;
 static int restricted_slew_rate = 0;
 static unsigned int framebuffer = 0;
 static unsigned int framebuffer_topbits = 0;
 static int hdmi_error_ppm = 0;
+static int system_stable = 0;
 static volatile uint32_t display_list_index = 0;
 volatile uint32_t* display_list;
 volatile uint32_t* pi4_hdmi0_regs;
 
 
+
 static int parameters[MAX_PARAMETERS] = {0};
 
-#ifndef USE_ARM_CAPTURE
-void start_vc()
-{
-   int func;
-   func = (int) &___videocore_asm[0];
+
+void start_vc_1( uint32_t flags, uint32_t param1, uint32_t param2, uint32_t param3) {
+   int code_start = (int) &___videocore_asm[0];
+   int func = code_start + VPU1_CODE_OFFSET;
    RPI_PropertyInit();
-   RPI_PropertyAddTag(TAG_LAUNCH_VPU1,func,0,0,0,0,0,0);
+   RPI_PropertyAddTag(TAG_LAUNCH_VPU1,func, code_start, flags, param1, param2, param3);
    RPI_PropertyProcessNoCheck();
 }
-#endif
 
-void start_vc_bench(int type)
-{
+void set_vc_irq_vectors() {
+   int irq_handler = (int) &___videocore_asm[0] + VPU_INTERRUPT_OFFSET;
+   RPI_PropertyInit();
+   RPI_PropertyAddTag(TAG_SET_VPU_IRQ_VECTORS, 113, irq_handler);
+   RPI_PropertyProcess();
+}
+
+
+void start_vc_0() {
+#ifndef USE_ARM_CAPTURE
    int func;
-   func = (int) &___videocore_asm[0];
+   func = (int) &___videocore_asm[0] + VPU0_CODE_OFFSET;
+   RPI_PropertyInit();
+   RPI_PropertyAddTag(TAG_EXECUTE_CODE,func,0,0,0,0,0,0);
+   RPI_PropertyProcessNoCheck();
+#endif
+}
+
+void terminate_vc_0() {
+#ifndef USE_ARM_CAPTURE
+    terminate_vc_0_asm();
+#endif
+}
+
+void start_vc_bench(int type) {
+   int func;
+   func = (int) &___videocore_asm[0] + VPU0_CODE_OFFSET;
    RPI_PropertyInit();
    RPI_PropertyAddTag(TAG_EXECUTE_CODE,func,type,0,0,0,0,0);
    RPI_PropertyProcess();
 }
-
 
 static int current_genlock_mode = -1;
 static const char *sync_names[] = {
@@ -384,6 +406,58 @@ static void init_gpclk(int source, int divisor) {
    log_debug("H GP_CLK1_DIV = %08"PRIx32, *GP_CLK1_DIV);
 }
 
+void init_gpclk0(int source, int divisor) {
+
+   log_debug("A GP_CLK0_DIV = %08"PRIx32, *GP_CLK0_DIV);
+
+   log_debug("B GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+
+   // Stop the clock generator (retaining the existing source)
+   *GP_CLK0_CTL = CM_PASSWORD | ((*GP_CLK0_CTL) & ~GZ_CLK_ENA);
+
+   // Wait for BUSY low
+   log_debug("C GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+   while ((*GP_CLK0_CTL) & GZ_CLK_BUSY) {}
+   log_debug("D GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+
+   // Configure the clock generator
+   *GP_CLK0_CTL = CM_PASSWORD | source;
+   *GP_CLK0_DIV = CM_PASSWORD | divisor;
+
+   log_debug("E GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+
+   // Start the clock generator
+   *GP_CLK0_CTL = CM_PASSWORD | (source | GZ_CLK_ENA);
+
+   log_debug("F GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+   while (!((*GP_CLK0_CTL) & GZ_CLK_BUSY)) {}    // Wait for BUSY high
+   log_debug("G GP_CLK0_CTL = %08"PRIx32, *GP_CLK0_CTL);
+
+   log_debug("H GP_CLK0_DIV = %08"PRIx32, *GP_CLK0_DIV);
+}
+
+uint32_t get_GPU_top_bits() {
+    if (framebuffer_topbits == 0) {
+        return 0xc0000000;
+    } else {
+        return framebuffer_topbits;
+    }
+}
+
+void write_palette(uint32_t * current_palette) {
+uint32_t palette_address_offset;
+    if (display_list_offset >= 0){
+        display_list_index = (uint32_t) *SCALER_DISPLIST1;
+        palette_address_offset = (display_list[display_list_index + display_list_offset + 3] & 0xffff) >> 2;
+//        log_info("Palette Address = %08X", palette_address_offset << 2);
+        for (int i = 0; i < 256; i++) {
+            uint32_t p = current_palette[i];
+            // r & b are swapped in hardware palette data
+            display_list[palette_address_offset + i] = (p & 0xff000000) | ((p & 0x000000ff) << 16) | (p & 0x0000ff00) | ((p & 0x00ff0000) >> 16);
+        }
+    }
+}
+
 #ifdef USE_PROPERTY_INTERFACE_FOR_FB
 // this is the current one used
 static void init_framebuffer(capture_info_t *capinfo) {
@@ -433,30 +507,41 @@ int height = 0;
     adj_h_overscan = 0;
     adj_v_overscan = 0;
 
+    int double_width = (capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) >> 1;
+    int double_height = capinfo->sizex2 & SIZEX2_DOUBLE_HEIGHT;
+
     int adjusted_width = capinfo->width;
     int adjusted_height = capinfo->height;
 
     if (get_gscaling() == GSCALING_INTEGER) {
         if (!((capinfo->mode7 && parameters[F_MODE7_SCALING] == SCALING_UNEVEN)
          ||(!capinfo->mode7 && parameters[F_NORMAL_SCALING] == SCALING_UNEVEN)))  {
-            int width = adjusted_width >> ((capinfo->sizex2 & SIZEX2_DOUBLE_WIDTH) >> 1);
+            int width = adjusted_width >> double_width;
             int hscale = h_size / width;
             h_overscan = h_size - (hscale * width);
             adj_h_overscan = h_overscan;
-            if ((hscale & 1) != 0 && hscale > 1) {  // add 1 when scale is odd number to work around pixel column duplication scaler rounding error
-              adj_h_overscan++;
+            int hscale2 = hscale >> double_width;
+            if (hscale == (hscale2 << double_width)) {
+                if ((hscale2 & 1) != 0 && hscale2 > 1) {  // add 1  when scale is odd number to work around pixel column duplication scaler rounding error
+                    adj_h_overscan++;
+                }
             }
         }
-        int height = capinfo->height >> (capinfo->sizex2 & SIZEX2_DOUBLE_HEIGHT);
+        int height = capinfo->height >> double_height;
         if (geometry_get_value(VIDEO_TYPE) == VIDEO_LINE_DOUBLED) {
             height >>= 1;
         }
         int vscale = v_size / height;
         v_overscan = v_size - (vscale * height);
         adj_v_overscan = v_overscan;
-        //if ((vscale & 1) != 0 && vscale > 1) {  // add 1  when scale is odd number
-        //   adj_v_overscan++;
-        //}
+        //log_info("VSCALE1 %d, %d, %d", vscale, v_overscan, adj_v_overscan);
+        int vscale2 = vscale >> double_height;
+        if (vscale == (vscale2 << double_height)) {
+            if ((vscale2 & 1) != 0 && vscale2 > 1) {  // add 1  when scale is odd number to work around line duplication scaler rounding error
+               adj_v_overscan++;
+            }
+        }
+        //log_info("VSCALE2 %d, %d, %d", vscale, v_overscan, adj_v_overscan);
     }
 
     int left_overscan = adj_h_overscan >> 1;
@@ -515,62 +600,65 @@ int height = 0;
       capinfo->fb = (unsigned char *)(framebuffer & 0x3fffffff);
     }
 
-    //Initialize the palette
-    osd_update_palette();
+
 
 /*
-        volatile uint32_t  d;
-        volatile uint32_t dlist_start;
-        dlist_start = *SCALER_DISPLIST1;
-        log_info("SCALER_DISPLIST1 = %08X", dlist_start);
-        int i = dlist_start;
-        do {
-        d = display_list[i++];
-        log_info("%08X", d);
-        } while (d != 0x80000000);
+
+    volatile uint32_t  d;
+    volatile uint32_t dlist_start;
+    dlist_start = *SCALER_DISPLIST1;
+    log_info("SCALER_DISPLIST1 = %08X", dlist_start);
+    int i = dlist_start;
+    do {
+    d = display_list[i++];
+    log_info("%08X", d);
+    } while (d != 0x80000000);
+
 */
+
+    //have to wait for field sync for display list to be updated
+    wait_for_pi_fieldsync();
+    wait_for_pi_fieldsync();
+    unsigned int dli;
+    //read the index pointer into the display list RAM
+    display_list_index = (uint32_t) *SCALER_DISPLIST1;
+    display_list_offset = 0;
+    for(int i = 6; i > 3; i--) {
+        do {
+            dli = display_list[display_list_index + i];
+        } while (dli == 0xff000000);
+        if ((dli & 0x3fffffff) == (framebuffer & 0x3fffffff)) {         //start of frame buffer moves in position depending on scaling and resolution so search for it
+            display_list_offset = i;
+        }
+    }
+    if (display_list_offset == 0) {
+#ifdef RPI4
+        display_list_offset = 6;   //default
+#else
+        display_list_offset = 5;   //default
+#endif
+    }
+
+    do {
+        framebuffer_topbits = display_list[display_list_index + display_list_offset];
+    } while (framebuffer_topbits == 0xff000000);
+    framebuffer_topbits &= 0xc0000000;
 
     // modify display list if 16bpp to switch from RGB 565 to ARGB 4444
     if (capinfo->bpp == 16) {
-        //have to wait for field sync for display list to be updated
-        wait_for_pi_fieldsync();
-        wait_for_pi_fieldsync();
-        unsigned int dli;
-        //read the index pointer into the display list RAM
-        display_list_index = (uint32_t) *SCALER_DISPLIST1;
-        display_list_offset = 0;
-        for(int i = 6; i > 3; i--) {
-            do {
-                dli = display_list[display_list_index + i];
-            } while (dli == 0xff000000);
-            if ((dli & 0x3fffffff) == (framebuffer & 0x3fffffff)) {         //start of frame buffer moves in position depending on scaling and resolution so search for it
-                display_list_offset = i;
-            }
-        }
-        if (display_list_offset == 0) {
-#ifdef RPI4
-            display_list_offset = 6;   //default
-#else
-            display_list_offset = 5;   //default
-#endif
-        }
-        do {
-            framebuffer_topbits = display_list[display_list_index + display_list_offset];
-        } while (framebuffer_topbits == 0xff000000);
-        framebuffer_topbits &= 0xc0000000;
-
         do {
             dli = display_list[display_list_index];
         } while (dli == 0xFF000000);
         display_list[display_list_index] = (dli & ~0x600f) | (PIXEL_ORDER << 13) | PIXEL_FORMAT;
         //log_info("Modified display list word at %08X = %08X", display_list_index, display_list[display_list_index]);
-        log_info("Size: %dx%d (req %dx%d). Addr: %8.8X (%8.8X) Offset = %d, %1X", width, height, capinfo->width, capinfo->height, (unsigned int)capinfo->fb, framebuffer, display_list_offset, framebuffer_topbits >> 28);
-    } else {
-        framebuffer_topbits = 0;
-        display_list_offset = 0;
-        log_info("Size: %dx%d (req %dx%d). Addr: %8.8X (%8.8X)", width, height, capinfo->width, capinfo->height, (unsigned int)capinfo->fb, framebuffer);
+
     }
 
+    //Initialize the palette
+    osd_update_palette(0);
+
+    //log_info("Size: %dx%d (req %dx%d). Addr: %8.8X (%8.8X)", width, height, capinfo->width, capinfo->height, (unsigned int)capinfo->fb, framebuffer);
+    log_info("Size: %dx%d (req %dx%d). Addr: %8.8X (%8.8X) Offset = %d, %1X", width, height, capinfo->width, capinfo->height, (unsigned int)capinfo->fb, framebuffer, display_list_offset, framebuffer_topbits >> 28);
 }
 #else
 
@@ -675,7 +763,7 @@ static void init_framebuffer(capture_info_t *capinfo) {
    capinfo->fb = (unsigned char *)(((unsigned int) capinfo->fb) & 0x3fffffff);
 
    // Initialize the palette
-   osd_update_palette();
+   osd_update_palette(0);
 }
 
 #endif
@@ -1022,7 +1110,7 @@ int calibrate_sampling_clock(int profile_changed) {
    }
 
    // TODO: this should be superfluous (as the GPU is not changing the core clock)
-   // However, if we remove it, the next osd_update_palette() call hangs
+   // However, if we remove it, the next osd_update_palette(0) call hangs
    get_clock_rate(CORE_CLK_ID);
 
    // Finally, set the new divisor
@@ -1086,6 +1174,9 @@ int calibrate_sampling_clock(int profile_changed) {
    current_genlock_mode = -1;
 
    return a;
+}
+double get_original_pllh_clock() {
+    return pllh_clock;
 }
 
 static void recalculate_hdmi_clock(int genlock_mode, int genlock_adjust) {
@@ -1275,10 +1366,11 @@ static void recalculate_hdmi_clock(int genlock_mode, int genlock_adjust) {
           double current_pllh_clock = (CRYSTAL * ((double)(gpioreg[PLLH_CTRL] & 0x3ff) + ((double)gpioreg[PLLH_FRAC]) / ((double)(1 << 20)))) * PLLH_ANA1_PREDIV;
 #endif
           int ppm_diff = (int)((1 - (current_pllh_clock / f2)) * 1000000);
-          int genlock_speed;
+          int genlock_speed = 200;
+/*
           switch(parameters[F_GENLOCK_SPEED]) {
               case GENLOCK_SPEED_SLOW:
-                  genlock_speed = 333;
+                  genlock_speed = 200;
               break;
               case GENLOCK_SPEED_MEDIUM:
                   genlock_speed = 1000;
@@ -1288,6 +1380,10 @@ static void recalculate_hdmi_clock(int genlock_mode, int genlock_adjust) {
                   genlock_speed = 2000;
               break;
           }
+          if (get_audio_hardware_type() != AUDIO_NO_HARDWARE && parameters[F_AUDIO_CAP] && parameters[F_OPTIMISE]) {
+              genlock_speed = 200;
+          }
+*/
           //log_info("%d", ppm_diff);
           if (abs(ppm_diff) > genlock_speed && abs(ppm_diff) < GENLOCK_SLEW_RATE_THRESHOLD) {
              restricted_slew_rate = 1;
@@ -1309,6 +1405,7 @@ static void recalculate_hdmi_clock(int genlock_mode, int genlock_adjust) {
         set_pll_frequency(f2 / PLLH_ANA1_PREDIV, PLLH_CTRL, PLLH_FRAC);
 #endif
       }
+      //log_info("VLL%d",vlock_limited);
    }
    // Dump the the actual PLL frequency
    //log_debug("        Final PLLH: %lf MHz", (double) CRYSTAL * ((double)(gpioreg[PLLH_CTRL] & 0x3ff) + ((double)gpioreg[PLLH_FRAC]) / ((double)(1 << 20))));
@@ -1461,16 +1558,16 @@ int __attribute__ ((aligned (64))) recalculate_hdmi_clock_line_locked_update(int
             genlock_adjust = 0;
             switch (parameters[F_GENLOCK_MODE]) {
                 case HDMI_SLOW_2000PPM:
-                    genlock_adjust = 6;
+                    genlock_adjust = 10;
                     break;
                 case HDMI_SLOW_1000PPM:
-                    genlock_adjust = 3;
+                    genlock_adjust = 5;
                     break;
                 case HDMI_FAST_1000PPM:
-                    genlock_adjust = -3;
+                    genlock_adjust = -5;
                     break;
                 case HDMI_FAST_2000PPM:
-                    genlock_adjust = -6;
+                    genlock_adjust = -10;
                     break;
             }
             if (last_vlock != parameters[F_GENLOCK_MODE] || vlock_limited != 0) {
@@ -1493,6 +1590,7 @@ int __attribute__ ((aligned (64))) recalculate_hdmi_clock_line_locked_update(int
                     frame_delay <<= 1;
                 }
             }
+
             signed int difference = (vsync_line >> adjustment) - ((total_lines >> adjustment) - parameters[F_GENLOCK_LINE]);
             if (abs(difference) > (total_lines >> (adjustment + 1))) {
                 difference = -difference;
@@ -1647,6 +1745,11 @@ void set_vsync_psync(int state) {
     cpld->set_vsync_psync(state);
 }
 
+int get_cpuspeed(){
+    return cpuspeed;
+}
+
+
 void calculate_cpu_timings() {
 static int old_cpuspeed = 0;
    cpuspeed = get_clock_rate(ARM_CLK_ID)/1000000;
@@ -1665,6 +1768,22 @@ static int old_cpuspeed = 0;
    line_minimum = LINE_MINIMUM * cpuspeed / 1000;
    hsync_scroll = (HSYNC_SCROLL_LO * cpuspeed / 1000) | ((HSYNC_SCROLL_HI * cpuspeed / 1000) << 16);
    line_timeout = LINE_TIMEOUT * cpuspeed / 1000;  //not currently used
+}
+
+int read_cpld_version(){
+int cpld_version_id = 0;
+   if (!simple_detected) {
+       for (int i = PIXEL_BASE + 11; i >= PIXEL_BASE; i--) {
+          cpld_version_id <<= 1;
+          cpld_version_id |= RPI_GetGpioValue(i) & 1;
+       }
+       if ((cpld_version_id >> VERSION_DESIGN_BIT) == DESIGN_SIMPLE) {       // if cpld reads back SIMPLE id then probably a pre-programmed CPLD that has to be erased so set to unknown instead to stop simple mode settings like single button mode
+           cpld_version_id = (DESIGN_UNKNOWN << 8) | (cpld_version_id & 0xff );
+       }
+   } else {
+       cpld_version_id = (DESIGN_SIMPLE << 8); // reads as V0.0
+   }
+   return cpld_version_id;
 }
 
 static void init_hardware() {
@@ -1830,6 +1949,51 @@ static void init_hardware() {
    // Initialize the cpld after the gpclk generator has been started
    cpld_init();
 
+   if (mono_board_detected()) {
+      RPI_SetGpioPinFunction(4, FS_ALT0);
+      init_gpclk0(5 | 0x200, 97<<12 | 2688);
+   }
+
+   // Initialize BH2226FV DAC for Issue 4 analog board
+   if (newanalog == 1) {
+      log_info("Initializing DAC for Issue 4 analog board");
+      int packet = 0x09 << 8; // wake up DAC
+      RPI_SetGpioValue(STROBE_PIN, 0);
+      for (int i = 0; i < 12; i++) {
+         RPI_SetGpioValue(SP_CLKEN_PIN, 0);
+         RPI_SetGpioValue(SP_DATA_PIN, (packet >> 11) & 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         RPI_SetGpioValue(SP_CLKEN_PIN, 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         packet <<= 1;
+      }
+      RPI_SetGpioValue(STROBE_PIN, 1);
+      delay_in_arm_cycles_cpu_adjust(500);
+      packet = 0x03 << 8 | 0xff; // set outputs to D/A mode
+      RPI_SetGpioValue(STROBE_PIN, 0);
+      for (int i = 0; i < 12; i++) {
+         RPI_SetGpioValue(SP_CLKEN_PIN, 0);
+         RPI_SetGpioValue(SP_DATA_PIN, (packet >> 11) & 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         RPI_SetGpioValue(SP_CLKEN_PIN, 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         packet <<= 1;
+      }
+      RPI_SetGpioValue(STROBE_PIN, 1);
+      delay_in_arm_cycles_cpu_adjust(500);
+      packet = 0x0f << 8 | 0xff; // set I/O status to output
+      RPI_SetGpioValue(STROBE_PIN, 0);
+      for (int i = 0; i < 12; i++) {
+         RPI_SetGpioValue(SP_CLKEN_PIN, 0);
+         RPI_SetGpioValue(SP_DATA_PIN, (packet >> 11) & 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         RPI_SetGpioValue(SP_CLKEN_PIN, 1);
+         delay_in_arm_cycles_cpu_adjust(500);
+         packet <<= 1;
+      }
+      RPI_SetGpioValue(STROBE_PIN, 1);
+   }
+
    // Initialize the On-Screen Display
    osd_init();
 
@@ -1841,28 +2005,12 @@ static void init_hardware() {
 #endif
 }
 
-int read_cpld_version(){
-int cpld_version_id = 0;
-   if (!simple_detected) {
-       for (int i = PIXEL_BASE + 11; i >= PIXEL_BASE; i--) {
-          cpld_version_id <<= 1;
-          cpld_version_id |= RPI_GetGpioValue(i) & 1;
-       }
-       if ((cpld_version_id >> VERSION_DESIGN_BIT) == DESIGN_SIMPLE) {       // if cpld reads back SIMPLE id then probably a pre-programmed CPLD that has to be erased so set to unknown instead to stop simple mode settings like single button mode
-           cpld_version_id = (DESIGN_UNKNOWN << 8) | (cpld_version_id & 0xff );
-       }
-   } else {
-       cpld_version_id = (DESIGN_SIMPLE << 8); // reads as V0.0
-   }
-   return cpld_version_id;
-}
-
 static void cpld_init() {
 // have to set mux to 0 to allow analog detection to work
 // so clock out 32 bits of 0 into register chain as later CPLDs have mux as a register bit
 
   // int sp = 0x1180;  //15 bits sets the rate bits to 12bit capture for testing simple mode with amiga
-   int sp = 0x200000;  //24 bits sets the rate bits to 12bit capture for testing simple mode with amiga
+   int sp = 0x230000;  //24 bits sets the rate bits to 12bit capture for testing simple mode with amiga
    for (int i = 0; i < 24; i++) {
       RPI_SetGpioValue(SP_DATA_PIN, sp & 1);
       delay_in_arm_cycles_cpu_adjust(250);
@@ -1911,7 +2059,11 @@ static void cpld_init() {
       cpld = &cpld_atom;
    } else if (cpld_design == DESIGN_YUV_ANALOG) {
       DAC_detected = 1;
-      cpld = &cpld_yuv_analog;
+      if (mono_board_detected()) {
+         cpld = &cpld_yuv_analog_mono;
+      } else {
+         cpld = &cpld_yuv_analog;
+      }
    } else if (cpld_design == DESIGN_YUV_TTL) {
       cpld = &cpld_yuv_ttl;
    } else if (cpld_design == DESIGN_RGB_TTL) {
@@ -1932,6 +2084,8 @@ static void cpld_init() {
       DAC_detected = 1;
       if (cpld_version >= 0x70 && cpld_version < 0x80) {
              cpld = &cpld_rgb_analog_24mhz;
+      } else if (mono_board_detected()) {
+             cpld = &cpld_rgb_analog_mono;
       } else {
              cpld = &cpld_rgb_analog;
       }
@@ -1946,29 +2100,6 @@ static void cpld_init() {
       }
       cpld = &cpld_null;
       RPI_SetGpioPinFunction(STROBE_PIN, FS_INPUT);
-   }
-
-   if (!test_file(FORCE_UPDATE_FILE) && cpld_fail_state == CPLD_NORMAL) {
-       log_info("CPLD update file not detected");
-       if (cpld_design == DESIGN_RGB_TTL || cpld_design == DESIGN_RGB_ANALOG) {
-           if (cpld_version == BBC_VERSION || cpld_version == RGB_VERSION) {
-              log_info("CPLD_UPDATE state not set");
-           } else {
-               cpld_fail_state = CPLD_UPDATE;
-              log_info("CPLD_UPDATE state set");
-
-           }
-       }
-       if (cpld_design == DESIGN_YUV_TTL || cpld_design == DESIGN_YUV_ANALOG) {
-           if ( cpld_version == YUV_VERSION ) {
-
-              log_info("CPLD_UPDATE state not set.");
-           } else {
-              cpld_fail_state = CPLD_UPDATE;
-              log_info("CPLD_UPDATE state set.");
-           }
-       }
-       check_file(FORCE_UPDATE_FILE, FORCE_UPDATE_FILE_MESSAGE);
    }
 
    if (cpld_version >= 0xa0 && cpld_design != DESIGN_NULL) {    //cpld version >=0xa0 is currently invalid so probably a CPLD with other code but this may change if hex version numbers are ever used
@@ -2032,6 +2163,7 @@ static void cpld_init() {
    cpld->init(cpld_version_id);
    // Initialize the geometry
    geometry_init(cpld_version_id);
+
 }
 
 int extra_flags() {
@@ -2286,7 +2418,6 @@ int *diff_N_frames_by_sample(capture_info_t *capinfo, int n, int elk) {
               diff[4] += 1000;
               diff[5] += 1000;
        }
-
 
       if (bpp == 4) {
           // A F C B E D => A B C D E F
@@ -2595,44 +2726,67 @@ int total_N_frames(capture_info_t *capinfo, int n, int elk) {
 
 void DPMS(int dpms_state) {
     if (parameters[F_HDMI_MODE_STANDBY] == 1) {
+        terminate_vc_0();       //stop capture to allow mailbox to work
         log_info("********************DPMS state: %d", dpms_state);
        // rpi_mailbox_property_t *mp;
         RPI_PropertyInit();
         RPI_PropertyAddTag(TAG_BLANK_SCREEN, dpms_state);
         RPI_PropertyProcess();
+        //todo fix wrong buffer after call?
+        //have to wait for field sync for display list to be updated
+        wait_for_fake_pi_fieldsync();
+        wait_for_fake_pi_fieldsync();
+        start_vc_0();           //start capture code again on first VPU (stops mailbox and fake vsync)
         if (capinfo->bpp == 16) {
-            //have to wait for field sync for display list to be updated
-            wait_for_pi_fieldsync();
-            wait_for_pi_fieldsync();
-            //delay_in_arm_cycles_cpu_adjust(30000000); // little extra delay
             //read the index pointer into the display list RAM
             display_list_index = (uint32_t) *SCALER_DISPLIST1;
-        int dli;
-        do {
-            dli = display_list[display_list_index];
-        } while (dli == 0xFF000000);
-        display_list[display_list_index] = (dli & ~0x600f) | (PIXEL_ORDER << 13) | PIXEL_FORMAT;
+            int dli;
+            do {
+                dli = display_list[display_list_index];
+            } while (dli == 0xFF000000);
+            display_list[display_list_index] = (dli & ~0x600f) | (PIXEL_ORDER << 13) | PIXEL_FORMAT;
         }
     }
 }
 
 #ifdef MULTI_BUFFER
 void swapBuffer(int buffer) {
-  current_display_buffer = buffer;
-  if (capinfo->bpp == 16) {
-     // directly manipulate the display list in 16BPP mode otherwise display list gets reconstructed
-     int dli = ((int)capinfo->fb | framebuffer_topbits) + (buffer * capinfo->height * capinfo->pitch);
+    current_display_buffer = buffer;
+    // directly manipulate the display list as mailbox calls non functional when running code on first VPU
+    int buffer_address = ((int)capinfo->fb | framebuffer_topbits) + (buffer * capinfo->height * capinfo->pitch);
+/*
+    if (display_list_index != *SCALER_DISPLIST1) {
+        volatile uint32_t  d;
+        volatile uint32_t dlist_start;
+        dlist_start = *SCALER_DISPLIST1;
+        log_info("SCALER_DISPLIST1 = %08X", dlist_start);
+        int i = dlist_start;
         do {
-           display_list[display_list_index + display_list_offset] = dli;
-        } while (dli != display_list[display_list_index + display_list_offset]);
-  } else
-  {
-     RPI_PropertyInit();
-     RPI_PropertyAddTag(TAG_SET_VIRTUAL_OFFSET, 0, capinfo->height * buffer);
-     // Use version that doesn't wait for the response
-     RPI_PropertyProcessNoCheck();
-  }
-
+        d = display_list[i++];
+        log_info("%08X", d);
+        } while (d != 0x80000000);
+        volatile uint32_t * base = SCALER_DISPLAY_LIST;
+        uint32_t offset = (display_list[dlist_start + display_list_offset + 3 ] & 0xFFFF);
+        log_info("RAMadd = %08X", offset);
+        log_info("RAMadd2 = %08X",  base);
+        for (uint32_t i=(offset/16); i<((offset/16) + 64); i++){
+            log_info("RAM %04X = %08X %08X %08X %08X", i*16, base[i*4], base[i*4 +1], base[i*4+2], base[i*4 +3]);
+        }
+    }
+*/
+    if (display_list_offset >= 0) {
+        display_list_index = *SCALER_DISPLIST1;
+        do {
+           display_list[display_list_index + display_list_offset] = buffer_address;
+        } while (buffer_address != display_list[display_list_index + display_list_offset]);
+        //log_info("%08X", buffer_address);
+    }
+/*
+    RPI_PropertyInit();
+    RPI_PropertyAddTag(TAG_SET_VIRTUAL_OFFSET, 0, capinfo->height * buffer);
+    // Use version that doesn't wait for the response
+    RPI_PropertyProcessNoCheck();
+*/
 }
 #endif
 
@@ -2951,6 +3105,10 @@ int get_parameter(int parameter) {
     }
 }
 
+int get_system_stable() {
+    return system_stable;
+}
+
 void set_parameter(int parameter, int value) {
     switch (parameter) {
         //space for special case handling
@@ -2958,7 +3116,7 @@ void set_parameter(int parameter, int value) {
         case F_PALETTE:
         {
             parameters[parameter] = value;
-            osd_update_palette();
+            osd_update_palette(0);
         }
         break;
         case F_TINT:
@@ -2968,7 +3126,7 @@ void set_parameter(int parameter, int value) {
         case F_GAMMA:
         {
             parameters[parameter] = value;
-            osd_update_palette();
+            osd_update_palette(0);
             update_cga16_color();
         }
         break;
@@ -2994,7 +3152,7 @@ void set_parameter(int parameter, int value) {
         {
             if (parameters[parameter] != value) {
                 parameters[parameter] = value;
-                osd_update_palette();
+                osd_update_palette(0);
             }
         }
         break;
@@ -3002,7 +3160,7 @@ void set_parameter(int parameter, int value) {
         {
             if (parameters[parameter] != value) {
               parameters[parameter] = value;
-              osd_update_palette();
+              osd_update_palette(0);
               update_cga16_color();
             }
         }
@@ -3247,9 +3405,12 @@ void rgb_to_hdmi_main() {
    current_display_buffer = 0;
 
 #ifndef USE_ARM_CAPTURE
-   log_info("Starting GPU code");
-   start_vc();
+//   RPI_PropertySetWord(0x00038030,12,1); // Set domain 12 ISP
+//   log_info("Starting GPU code");
+//   start_vc_1();
 #endif
+
+
 
    // Determine initial sync polarity (and correct whether inversion required or not)
    capinfo->detected_sync_type = cpld->analyse(capinfo->sync_type, 1);
@@ -3303,6 +3464,8 @@ void rgb_to_hdmi_main() {
            log_info("Second core NOT available");
        }
    }
+   initialise_audio_capture_on_VC1();
+
    while (1) {
       log_info("-----------------------LOOP------------------------");
       if (parameters[F_PROFILE] != last_profile || last_saved_config_number != parameters[F_SAVED_CONFIG]) {
@@ -3376,7 +3539,6 @@ void rgb_to_hdmi_main() {
            log_info("GPU: GPIO read = %dns, MBOX write = %dns", (int)((double) benchmarkRAM(1) * 1000 / cpuspeed / 100000 + 0.5), (int)((double) benchmarkRAM(2) * 1000 / cpuspeed / 100000 + 0.5));
            log_info("RAM: Cached read = %dns, Uncached screen read = %dns", (int)((double) benchmarkRAM(0x2000000) * 1000 / cpuspeed / 100000 + 0.5), (int)((double) benchmarkRAM((int)capinfo->fb) * 1000 / cpuspeed / 100000 + 0.5));
 
-
 //***********test CGA artifact decode*********************
            update_cga16_color();
            Bit8u pixels[1024];
@@ -3391,8 +3553,38 @@ void rgb_to_hdmi_main() {
            Composite_Process_Asm(720/8, pixels, 0); //720 pixels to include some border
            duration = abs(get_cycle_counter() - startcycle);
            log_info("Test_Composite_Process 720 pixel artifact decode: = %dns", duration);
+
 //***********end of test CGA artifact decode***************
 
+           if (reboot_required == 0) {
+               int cpld_design = cpld_version_id >> VERSION_DESIGN_BIT;
+               int cpld_version = cpld_version_id & 0xff;
+               char force_update_filename[MAX_STRING_LIMIT];
+               sprintf(force_update_filename, FORCE_UPDATE_FILE, BBC_VERSION, RGB_VERSION, YUV_VERSION);
+               //log_info("UFILE='%s'", force_update_filename);
+               if (!test_file(force_update_filename) && cpld_fail_state == CPLD_NORMAL) {
+                   log_info("CPLD update file not detected, %X, %02X", cpld_design, cpld_version);
+                   if (cpld_design == DESIGN_RGB_TTL || cpld_design == DESIGN_RGB_ANALOG) {
+                       if (cpld_version == BBC_VERSION || cpld_version == RGB_VERSION) {
+                          log_info("CPLD_UPDATE state not set");
+                          check_file(force_update_filename, FORCE_UPDATE_FILE_MESSAGE);
+                       } else {
+                          cpld_fail_state = CPLD_UPDATE;
+                          log_info("CPLD_UPDATE state set");
+                       }
+                   }
+                   if (cpld_design == DESIGN_YUV_TTL || cpld_design == DESIGN_YUV_ANALOG) {
+                       if ( cpld_version == YUV_VERSION ) {
+                          log_info("CPLD_UPDATE state not set.");
+                          check_file(force_update_filename, FORCE_UPDATE_FILE_MESSAGE);
+                       } else {
+                          cpld_fail_state = CPLD_UPDATE;
+                          log_info("CPLD_UPDATE state set.");
+                       }
+                   }
+
+               }
+           }
 
            if (cpld_fail_state == CPLD_MANUAL) {
                 rgb_to_fb(capinfo, extra_flags() | BIT_PROBE); // dummy mode7 probe to setup parms from capinfo
@@ -3431,11 +3623,15 @@ void rgb_to_hdmi_main() {
                         break;
                     }
                 }
+
+
                 int flags = 0;
                 capinfo->ncapture = ncapture;
                 log_info("Entering poll_keys_only, flags=%08x", flags);
                 result = poll_keys_only(capinfo, flags);
                 log_info("Leaving poll_keys_only, result=%04x", result);
+
+
                 osd_set_clear(1, 0, " ");
                 if (result & RET_EXPIRED) {
                    ncapture = osd_key(OSD_EXPIRED);
@@ -3478,7 +3674,7 @@ void rgb_to_hdmi_main() {
 
          int flags =  extra_flags() | clear;
 
-         if (parameters[F_VSYNC_INDICATOR]) {
+         if (parameters[F_VSYNC_INDICATOR] || (get_audio_hardware_type() != AUDIO_NO_HARDWARE && parameters[F_LIVE_DEBUG])) {
             flags |= BIT_VSYNC;
          }
          if (parameters[F_DEBUG]) {
@@ -3505,6 +3701,8 @@ void rgb_to_hdmi_main() {
 #endif
 
          if (!osd_active() && reboot_required) {
+             set_osd_active(); //turn OSD back on
+             swapBuffer(get_current_display_buffer());  //make sure right buffer displayed
              if (resolution_warning != 0) {
                  osd_set_noupdate(0, 0, "If there is no display with new setting:");
                  osd_set_noupdate(1, 0, "Hold menu button during reset until you");
@@ -3568,6 +3766,7 @@ void rgb_to_hdmi_main() {
          }
          capinfo->intensity = parameters[F_SCANLINE_LEVEL];
 
+
          int old_palette_control = capinfo->palette_control;
          int old_flags = flags;
          if (get_parameter(F_DROP_FRAME) != 0 || half_frame_rate) {   //half frame rate display detected (4K @ 25Hz / 30Hz)
@@ -3581,9 +3780,11 @@ void rgb_to_hdmi_main() {
              wait_for_pi_fieldsync();       //ensure that the source and Pi frames are in a repeatable phase relationship
              wait_for_source_fieldsync();
          }
+
          log_debug("Entering rgb_to_fb, flags=%08x", flags);
          result = rgb_to_fb(capinfo, flags);
          log_debug("Leaving rgb_to_fb, result=%04x", result);
+      //log_info("Audio capture error count = %d", SMI_DSR0[5]);
          capinfo->palette_control = old_palette_control;
          flags = old_flags;
 
@@ -3618,6 +3819,16 @@ void rgb_to_hdmi_main() {
             osd_timer = 0;
             ncapture = osd_key(OSD_SW3);
          }
+
+         if (system_stable == 0) {
+             system_stable = 1;
+             if (get_audio_hardware_type() != AUDIO_NO_HARDWARE && get_parameter(F_AUDIO_CAP)) {
+                log_info("System stable: Starting audio");
+                set_feature(F_AUDIO_CAP, get_parameter(F_AUDIO_CAP));
+             }
+         }
+
+
 
          cpld->update_capture_info(capinfo);
          geometry_get_fb_params(capinfo);
@@ -3822,6 +4033,8 @@ void kernel_main(unsigned int r0, unsigned int r1, unsigned int atags)
     display_list = SCALER_DISPLAY_LIST;
     pi4_hdmi0_regs = PI4_HDMI0_PLL;
     gpioreg = (volatile uint32_t *)(_get_peripheral_base() + 0x101000UL);
+    //enable HDMI vsync interrupt for polling as fake vsync on smi won't work when running capture on VPU0
+    *PIXELVALVE2_INTEN = *PIXELVALVE2_INTEN | PIXELVALVE2_VSYNC_MASK;
     init_hardware();
 
     if (_get_hardware_id() >= _RPI2) {
