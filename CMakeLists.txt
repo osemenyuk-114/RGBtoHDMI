@@ -27,7 +27,7 @@
 
 # CMake build environment for the Valvers Raspberry-Pi bare metal tutorials
 
-# CMake 2.8.10 Documentation: http://www.cmake.org/cmake/help/v2.8.10/cmake.html
+# CMake 2.8.10 Documentation: https://cmake.org/cmake/help/latest/
 
 cmake_minimum_required( VERSION 3.21 )
 

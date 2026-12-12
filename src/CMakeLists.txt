@@ -27,9 +27,9 @@
 
 # CMake build environment for the Valvers Raspberry-Pi bare metal tutorials
 
-# CMake 2.8.10 Documentation: http://www.cmake.org/cmake/help/v2.8.10/cmake.html
+# CMake 3.21 Documentation: https://cmake.org/cmake/help/latest/
 
-cmake_minimum_required( VERSION 2.8 )
+cmake_minimum_required( VERSION 3.21 )
 
 # Mark the language as C so that CMake doesn't try to test the C++
 # cross-compiler's ability to compile a simple program because that will fail
