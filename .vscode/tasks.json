@@ -2,31 +2,37 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Configure Release (Pi Zero)",
+            "label": "Configure Release (Pi A)",
             "type": "process",
-            "command": "cmake",
+            "command": "bash",
             "args": [
-                "--preset",
-                "rpiA"
+                "./configure_rpiA.sh",
+                "--fresh"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "bash", "./configure_rpiA.sh", "--fresh"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "problemMatcher": []
         },
         {
-            "label": "Build Release (Pi Zero)",
+            "label": "Build Release (Pi A)",
             "type": "process",
-            "command": "cmake",
+            "command": "make",
             "args": [
-                "--build",
-                "--preset",
-                "rpiA"
+                "-j4"
             ],
-            "options": {
-                "cwd": "${workspaceFolder}"
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "make", "-j4"]
             },
-            "dependsOn": "Configure Release (Pi Zero)",
+            "options": {
+                "cwd": "${workspaceFolder}/src/scripts"
+            },
+            "dependsOn": "Configure Release (Pi A)",
             "dependsOrder": "sequence",
             "group": {
                 "kind": "build",
@@ -37,27 +43,33 @@
         {
             "label": "Configure Release (Pi)",
             "type": "process",
-            "command": "cmake",
+            "command": "bash",
             "args": [
-                "--preset",
-                "rpi"
+                "./configure_rpi.sh",
+                "--fresh"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "bash", "./configure_rpi.sh", "--fresh"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "problemMatcher": []
         },
         {
             "label": "Build Release (Pi)",
             "type": "process",
-            "command": "cmake",
+            "command": "make",
             "args": [
-                "--build",
-                "--preset",
-                "rpi"
+                "-j4"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "make", "-j4"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "dependsOn": "Configure Release (Pi)",
             "dependsOrder": "sequence",
@@ -66,27 +78,33 @@
         {
             "label": "Configure Release (Pi 4)",
             "type": "process",
-            "command": "cmake",
+            "command": "bash",
             "args": [
-                "--preset",
-                "rpi4"
+                "./configure_rpi4.sh",
+                "--fresh"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "bash", "./configure_rpi4.sh", "--fresh"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "problemMatcher": []
         },
         {
             "label": "Build Release (Pi 4)",
             "type": "process",
-            "command": "cmake",
+            "command": "make",
             "args": [
-                "--build",
-                "--preset",
-                "rpi4"
+                "-j4"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "make", "-j4"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "dependsOn": "Configure Release (Pi 4)",
             "dependsOrder": "sequence",
@@ -95,27 +113,33 @@
         {
             "label": "Configure Release (Pi A4)",
             "type": "process",
-            "command": "cmake",
+            "command": "bash",
             "args": [
-                "--preset",
-                "rpiA4"
+                "./configure_rpiA4.sh",
+                "--fresh"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "bash", "./configure_rpiA4.sh", "--fresh"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "problemMatcher": []
         },
         {
             "label": "Build Release (Pi A4)",
             "type": "process",
-            "command": "cmake",
+            "command": "make",
             "args": [
-                "--build",
-                "--preset",
-                "rpiA4"
+                "-j4"
             ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "make", "-j4"]
+            },
             "options": {
-                "cwd": "${workspaceFolder}"
+                "cwd": "${workspaceFolder}/src/scripts"
             },
             "dependsOn": "Configure Release (Pi A4)",
             "dependsOrder": "sequence",
@@ -125,11 +149,25 @@
             "label": "Build All Release Kernels",
             "dependsOn": [
                 "Build Release (Pi)",
-                "Build Release (Pi Zero)",
+                "Build Release (Pi A)",
                 "Build Release (Pi 4)",
                 "Build Release (Pi A4)"
             ],
             "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Create Release Archive",
+            "type": "process",
+            "command": "bash",
+            "args": ["./release.sh"],
+            "windows": {
+                "command": "wsl.exe",
+                "args": ["--", "bash", "./release.sh"]
+            },
+            "options": {
+                "cwd": "${workspaceFolder}/src/scripts"
+            },
             "problemMatcher": []
         }
     ]
