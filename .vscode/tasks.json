@@ -2,7 +2,7 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Configure Release (Pi A)",
+            "label": "Configure Release (RPI ARM)",
             "type": "process",
             "command": "bash",
             "args": [
@@ -19,7 +19,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Release (Pi A)",
+            "label": "Build Release (RPI ARM)",
             "type": "process",
             "command": "make",
             "args": [
@@ -32,7 +32,7 @@
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
-            "dependsOn": "Configure Release (Pi A)",
+            "dependsOn": "Configure Release (RPI ARM)",
             "dependsOrder": "sequence",
             "group": {
                 "kind": "build",
@@ -41,7 +41,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Configure Release (Pi)",
+            "label": "Configure Release (RPI GPU)",
             "type": "process",
             "command": "bash",
             "args": [
@@ -58,7 +58,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Release (Pi)",
+            "label": "Build Release (RPI GPU)",
             "type": "process",
             "command": "make",
             "args": [
@@ -71,12 +71,12 @@
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
-            "dependsOn": "Configure Release (Pi)",
+            "dependsOn": "Configure Release (RPI GPU)",
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
-            "label": "Configure Release (Pi 4)",
+            "label": "Configure Release (RPI4 GPU)",
             "type": "process",
             "command": "bash",
             "args": [
@@ -93,7 +93,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Release (Pi 4)",
+            "label": "Build Release (RPI4 GPU)",
             "type": "process",
             "command": "make",
             "args": [
@@ -106,12 +106,12 @@
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
-            "dependsOn": "Configure Release (Pi 4)",
+            "dependsOn": "Configure Release (RPI4 GPU)",
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
-            "label": "Configure Release (Pi A4)",
+            "label": "Configure Release (RPI4 ARM)",
             "type": "process",
             "command": "bash",
             "args": [
@@ -128,7 +128,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Build Release (Pi A4)",
+            "label": "Build Release (RPI4 ARM)",
             "type": "process",
             "command": "make",
             "args": [
@@ -141,17 +141,17 @@
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
-            "dependsOn": "Configure Release (Pi A4)",
+            "dependsOn": "Configure Release (RPI4 ARM)",
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
             "label": "Build All Release Kernels",
             "dependsOn": [
-                "Build Release (Pi)",
-                "Build Release (Pi A)",
-                "Build Release (Pi 4)",
-                "Build Release (Pi A4)"
+                "Build Release (RPI GPU)",
+                "Build Release (RPI ARM)",
+                "Build Release (RPI4 GPU)",
+                "Build Release (RPI4 ARM)"
             ],
             "dependsOrder": "sequence",
             "problemMatcher": []
