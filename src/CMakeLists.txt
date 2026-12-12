@@ -185,7 +185,7 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 add_custom_target(gitversion ALL)
 
 add_custom_command(
-    TARGET gitversion
+    TARGET gitversion POST_BUILD
     COMMAND bash version.sh
 )
 
