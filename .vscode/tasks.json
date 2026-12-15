@@ -2,6 +2,26 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Build VideoCore",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "./buildvc.sh"
+            ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": [
+                    "--",
+                    "bash",
+                    "./buildvc.sh"
+                ]
+            },
+            "options": {
+                "cwd": "${workspaceFolder}/src/scripts"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "Configure Release (RPI ARM)",
             "type": "process",
             "command": "bash",
@@ -11,11 +31,18 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "bash", "./configure_rpiA.sh", "--fresh"]
+                "args": [
+                    "--",
+                    "bash",
+                    "./configure_rpiA.sh",
+                    "--fresh"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
+            "dependsOn": "Build VideoCore",
+            "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
@@ -27,7 +54,11 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "make", "-j4"]
+                "args": [
+                    "--",
+                    "make",
+                    "-j4"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
@@ -50,11 +81,18 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "bash", "./configure_rpi.sh", "--fresh"]
+                "args": [
+                    "--",
+                    "bash",
+                    "./configure_rpi.sh",
+                    "--fresh"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
+            "dependsOn": "Build VideoCore",
+            "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
@@ -66,47 +104,16 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "make", "-j4"]
+                "args": [
+                    "--",
+                    "make",
+                    "-j4"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
             "dependsOn": "Configure Release (RPI GPU)",
-            "dependsOrder": "sequence",
-            "problemMatcher": []
-        },
-        {
-            "label": "Configure Release (RPI4 GPU)",
-            "type": "process",
-            "command": "bash",
-            "args": [
-                "./configure_rpi4.sh",
-                "--fresh"
-            ],
-            "windows": {
-                "command": "wsl.exe",
-                "args": ["--", "bash", "./configure_rpi4.sh", "--fresh"]
-            },
-            "options": {
-                "cwd": "${workspaceFolder}/src/scripts"
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "Build Release (RPI4 GPU)",
-            "type": "process",
-            "command": "make",
-            "args": [
-                "-j4"
-            ],
-            "windows": {
-                "command": "wsl.exe",
-                "args": ["--", "make", "-j4"]
-            },
-            "options": {
-                "cwd": "${workspaceFolder}/src/scripts"
-            },
-            "dependsOn": "Configure Release (RPI4 GPU)",
             "dependsOrder": "sequence",
             "problemMatcher": []
         },
@@ -120,11 +127,18 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "bash", "./configure_rpiA4.sh", "--fresh"]
+                "args": [
+                    "--",
+                    "bash",
+                    "./configure_rpiA4.sh",
+                    "--fresh"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
+            "dependsOn": "Build VideoCore",
+            "dependsOrder": "sequence",
             "problemMatcher": []
         },
         {
@@ -136,7 +150,11 @@
             ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "make", "-j4"]
+                "args": [
+                    "--",
+                    "make",
+                    "-j4"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
@@ -146,8 +164,55 @@
             "problemMatcher": []
         },
         {
+            "label": "Configure Release (RPI4 GPU)",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "./configure_rpi4.sh",
+                "--fresh"
+            ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": [
+                    "--",
+                    "bash",
+                    "./configure_rpi4.sh",
+                    "--fresh"
+                ]
+            },
+            "options": {
+                "cwd": "${workspaceFolder}/src/scripts"
+            },
+            "dependsOn": "Build VideoCore",
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Build Release (RPI4 GPU)",
+            "type": "process",
+            "command": "make",
+            "args": [
+                "-j4"
+            ],
+            "windows": {
+                "command": "wsl.exe",
+                "args": [
+                    "--",
+                    "make",
+                    "-j4"
+                ]
+            },
+            "options": {
+                "cwd": "${workspaceFolder}/src/scripts"
+            },
+            "dependsOn": "Configure Release (RPI4 GPU)",
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
             "label": "Build All Release Kernels",
             "dependsOn": [
+                "Build VideoCore",
                 "Build Release (RPI GPU)",
                 "Build Release (RPI ARM)",
                 "Build Release (RPI4 GPU)",
@@ -160,14 +225,22 @@
             "label": "Create Release Archive",
             "type": "process",
             "command": "bash",
-            "args": ["./release.sh"],
+            "args": [
+                "./release.sh"
+            ],
             "windows": {
                 "command": "wsl.exe",
-                "args": ["--", "bash", "./release.sh"]
+                "args": [
+                    "--",
+                    "bash",
+                    "./release.sh"
+                ]
             },
             "options": {
                 "cwd": "${workspaceFolder}/src/scripts"
             },
+            "dependsOn": "Build VideoCore",
+            "dependsOrder": "sequence",
             "problemMatcher": []
         }
     ]
